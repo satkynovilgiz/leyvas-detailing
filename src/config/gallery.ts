@@ -14,6 +14,11 @@ export interface Photo {
   alt: string
   /** optional caption, e.g. "Tesla Model Y · full detail" */
   caption?: string
+  /** optional responsive sources, e.g. '/gallery/x-800.webp 800w, /gallery/x.webp 1600w' */
+  srcSet?: string
+  /** intrinsic size; sets the slider's aspect ratio (before & after must match) */
+  width?: number
+  height?: number
 }
 
 export const GALLERY: Photo[] = [
@@ -21,6 +26,24 @@ export const GALLERY: Photo[] = [
 ]
 
 export const BEFORE_AFTER: { before: Photo; after: Photo; caption?: string }[] = [
+  // AI-generated illustration (sources in /photos-raw). Swap for real photos when available.
+  {
+    before: {
+      src: '/gallery/before.webp',
+      srcSet: '/gallery/before-800.webp 800w, /gallery/before.webp 1600w',
+      width: 1600,
+      height: 900,
+      alt: 'Illustration: dark sports car covered in mud and dust, wheel and door side',
+    },
+    after: {
+      src: '/gallery/after.webp',
+      srcSet: '/gallery/after-800.webp 800w, /gallery/after.webp 1600w',
+      width: 1600,
+      height: 900,
+      alt: 'Illustration: the same car clean and glossy, wheel and door side',
+    },
+    caption: 'Illustration — real photos coming soon.',
+  },
   // {
   //   before: { src: '/gallery/civic-before.jpg', alt: 'Honda Civic hood covered in dust before detailing' },
   //   after: { src: '/gallery/civic-after.jpg', alt: 'Same Honda Civic hood glossy after wax and polish' },
