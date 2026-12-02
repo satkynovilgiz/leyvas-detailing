@@ -1,0 +1,328 @@
+/**
+ * Site sound: public API + the link between the page/scene and the synth.
+ *
+ *  - OFF by default; the choice is remembered in localStorage.
+ *  - The AudioContext is created inside the user's click (never autoplays).
+ *  - The synth code is lazy-loaded on first enable.
+ *  - Engine rpm follows scroll velocity; voices follow the 3D chapters.
+ *  - Mutes (and suspends) while the tab is hidden.
+ *  - Falls back to pre-rendered files when Web Audio is missing.
+ */
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { fx, sceneState, subscribe as subscribeScene } from '../scene/store'
+import { INTRO } from '../scene/timeline'
+import type { AudioEngine, Drive } from './AudioEngine'
+import type { FilePlayer } from './FilePlayer'
+import { ENGINE, FADE, SOUND_DEFS, SPARKLE_BELL_AT, STORAGE_KEY, WHOOSH_AT, type SoundName } from './sounds.config'
+
+gsap.registerPlugin(ScrollTrigger)
+
+type Listener = () => void
+const listeners = new Set<Listener>()
+const emit = () => listeners.forEach((l) => l())
+
+const state = {
+  enabled: false,
+  chosen: false,
+  loaded: false,
+  hidden: false,
+  revealPlayed: false,
+  arrivalPlayed: false,
+}
+
+let ctx: AudioContext | null = null
+let eng: AudioEngine | null = null
+let files: FilePlayer | null = null
+let loading: Promise<void> | null = null
+
+// ── persistence ─────────────────────────────────────────────────────────────
+function readPref(): 'on' | 'off' | null {
+  try {
+    const v = localStorage.getItem(STORAGE_KEY)
+    return v === 'on' || v === 'off' ? v : null
+  } catch {
+    return null
+  }
+}
+function writePref(v: 'on' | 'off') {
+  try {
+    localStorage.setItem(STORAGE_KEY, v)
+  } catch {
+    /* private mode etc. */
+  }
+}
+state.chosen = readPref() !== null
+
+// ── engine boot ─────────────────────────────────────────────────────────────
+/** Must run synchronously inside a user gesture (Safari/iOS unlock). */
+function unlock() {
+  if (!ctx) {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (AC) {
+      try {
+        ctx = new AC({ latencyHint: 'interactive' })
+      } catch {
+        ctx = null
+      }
+    }
+  }
+  ctx?.resume().catch(() => {})
+}
+
+function load() {
+  if (loading) return loading
+  loading = (async () => {
+    if (ctx) {
+      const { AudioEngine } = await import('./AudioEngine')
+      eng = new AudioEngine(ctx)
+      eng.start()
+    } else {
+      const { FilePlayer } = await import('./FilePlayer')
+      files = new FilePlayer()
+      files.start()
+    }
+    state.loaded = true
+    emit()
+  })()
+  return loading
+}
+
+function setMaster(on: boolean, seconds = FADE.master) {
+  if (eng) eng.setMaster(on ? 1 : 0, seconds)
+  if (files) files.setMaster(on ? 1 : 0)
+}
+
+async function start(withStartup: boolean) {
+  await load()
+  if (!state.enabled) return
+  if (!state.hidden) setMaster(true)
+  if (withStartup) play('engineStart')
+  maybeReveal()
+  maybeArrival()
+}
+
+function play(name: SoundName, o: { volume?: number; speed?: number } = {}) {
+  if (!state.enabled || !state.loaded || state.hidden) return
+  if (eng) eng.play(name, o)
+  else files?.play(name, o)
+}
+
+// ── public API ──────────────────────────────────────────────────────────────
+export const sound = {
+  get enabled() {
+    return state.enabled
+  },
+  get loaded() {
+    return state.loaded
+  },
+  get chosen() {
+    return state.chosen
+  },
+  subscribe(fn: Listener) {
+    listeners.add(fn)
+    return () => listeners.delete(fn)
+  },
+  /** Call from a user gesture (click / key) only. */
+  setEnabled(on: boolean) {
+    state.enabled = on
+    state.chosen = true
+    writePref(on ? 'on' : 'off')
+    if (on) {
+      unlock()
+      start(true)
+    } else setMaster(false, 0.4)
+    emit()
+  },
+  toggle() {
+    sound.setEnabled(!state.enabled)
+  },
+  play,
+}
+
+// ── scene-driven moments ────────────────────────────────────────────────────
+function maybeReveal() {
+  if (state.revealPlayed || !state.enabled || !state.loaded || !sceneState.revealed) return
+  state.revealPlayed = true
+  play('bassHit')
+}
+
+function maybeArrival() {
+  if (state.arrivalPlayed || !state.enabled || !state.loaded || !sceneState.revealed) return
+  state.arrivalPlayed = true
+  // only while the car is actually still driving in
+  if (sceneState.reducedMotion || fx.carX > -0.5) return
+  const t0 = performance.now()
+  const at = (sec: number, fn: () => void) => setTimeout(fn, Math.max(0, sec * 1000 - (performance.now() - t0)))
+  at(INTRO.headlightsDelay, () => play('headlightsOn'))
+  at(INTRO.driveDelay, () => play('driveIn'))
+}
+
+// ── per-frame drive ─────────────────────────────────────────────────────────
+let velocity = 0
+let speed = 0
+
+function chapterLevel(t: number) {
+  const k = ENGINE.levelByChapter
+  if (t <= k[0][0]) return k[0][1]
+  for (let i = 1; i < k.length; i++) {
+    if (t <= k[i][0]) {
+      const [t0, a] = k[i - 1]
+      const [t1, b] = k[i]
+      return a + (b - a) * ((t - t0) / (t1 - t0))
+    }
+  }
+  return k[k.length - 1][1]
+}
+
+function drive(): Drive {
+  const reduced = sceneState.reducedMotion
+  const s = reduced ? 0 : speed
+  // engine fades in as the car arrives (the drive-in voice covers the approach)
+  const arrive = reduced ? 1 : Math.pow(Math.max(0, 1 + fx.carX / Math.abs(INTRO.startX)), 4)
+  return {
+    rpm: ENGINE.idleRpm + (ENGINE.maxRpm - ENGINE.idleRpm) * Math.pow(s, 0.85),
+    engineLevel: sceneState.revealed ? chapterLevel(sceneState.t) * arrive * sceneState.engineGain : 0,
+    pan: sceneState.enginePan,
+    muffle: fx.cabin,
+    wash: fx.water,
+    washSpeed: s,
+    foam: Math.max(fx.foam * 0.8, fx.wet * (1 - fx.sweep) * 0.5),
+    polish: fx.band,
+    shimmer: fx.band,
+    sweep: fx.sweep,
+    ambient: 1,
+  }
+}
+
+let prevSweep = 0
+function tick(_time: number, deltaMs: number) {
+  const dt = Math.min(deltaMs / 1000, 0.1)
+  velocity *= Math.exp(-dt * 6)
+  const target = Math.min(1, Math.abs(velocity) / ENGINE.redlineVelocity)
+  speed += (target - speed) * (1 - Math.exp(-dt * 8))
+  if (!state.enabled || !state.loaded) return
+  const d = drive()
+  if (eng && ctx) eng.update(ctx.currentTime, dt, d)
+  else files?.update(d)
+
+  // the bell lands where the light bar finishes its pass
+  if (prevSweep < SPARKLE_BELL_AT && fx.sweep >= SPARKLE_BELL_AT && sceneState.tTarget > sceneState.t - 0.05) {
+    if (eng && !state.hidden) eng.sparkleBell()
+    else if (files) play('shineSparkle')
+  }
+  prevSweep = fx.sweep
+}
+
+// ── scroll cues ─────────────────────────────────────────────────────────────
+let lastT = 0
+const lastFired = new Map<string, number>()
+function cooled(key: string, ms: number) {
+  const now = performance.now()
+  if (now - (lastFired.get(key) ?? 0) < ms) return false
+  lastFired.set(key, now)
+  return true
+}
+function cues(t: number) {
+  if (t > lastT) {
+    for (const [name, def] of Object.entries(SOUND_DEFS) as [SoundName, { cue?: number }][]) {
+      if (def.cue !== undefined && lastT < def.cue && t >= def.cue && cooled(name, 1500)) play(name)
+    }
+  }
+  if (!sceneState.reducedMotion && speed > 0.12) {
+    for (const w of WHOOSH_AT) {
+      if ((lastT < w && t >= w) || (lastT > w && t <= w)) {
+        if (cooled('whoosh', 600)) play('whoosh', { speed, volume: 0.4 + 0.6 * speed })
+      }
+    }
+  }
+  lastT = t
+}
+
+// ── wiring ──────────────────────────────────────────────────────────────────
+let wired = false
+export function initSound() {
+  if (wired) return
+  wired = true
+
+  const pref = readPref()
+  // remembered "on": start on the first real interaction (no autoplay).
+  // prefers-reduced-motion: stays muted until the user turns it on.
+  if (pref === 'on' && !sceneState.reducedMotion) {
+    state.enabled = true
+    const once = () => {
+      window.removeEventListener('pointerdown', once)
+      window.removeEventListener('keydown', once)
+      if (!state.enabled) return
+      unlock()
+      start(false)
+    }
+    window.addEventListener('pointerdown', once)
+    window.addEventListener('keydown', once)
+  }
+
+  ScrollTrigger.create({
+    start: 0,
+    end: 'max',
+    onUpdate: (self) => {
+      velocity = self.getVelocity()
+      if (state.enabled && state.loaded) cues(sceneState.tTarget)
+      else lastT = sceneState.tTarget
+    },
+  })
+  gsap.ticker.add(tick)
+
+  subscribeScene(() => {
+    maybeReveal()
+    maybeArrival()
+  })
+
+  document.addEventListener('visibilitychange', () => {
+    state.hidden = document.hidden
+    if (!state.enabled || !state.loaded) return
+    if (document.hidden) {
+      setMaster(false, 0.2)
+      setTimeout(() => document.hidden && ctx?.suspend().catch(() => {}), 260)
+    } else {
+      ctx?.resume().catch(() => {})
+      setMaster(true, 0.6)
+    }
+  })
+
+  // UI: rev on "Book Now", soft tick on other buttons/links, click on CTAs
+  let lastHover = 0
+  document.addEventListener('pointerover', (e) => {
+    if ((e as PointerEvent).pointerType !== 'mouse') return
+    const el = (e.target as HTMLElement).closest('a, button, [data-sfx]')
+    const from = (e as PointerEvent).relatedTarget as Node | null
+    if (!el || (from && el.contains(from))) return
+    if (el.getAttribute('data-sfx') === 'rev') {
+      if (cooled('rev', 1200)) play('engineRev')
+      return
+    }
+    const now = performance.now()
+    if (now - lastHover < 70) return
+    lastHover = now
+    play('uiClick', { volume: 0.35 })
+  })
+  document.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement).closest('.btn, [data-sfx="click"]')
+    if (el && !el.hasAttribute('data-sfx-skip')) play('uiClick')
+  })
+}
+
+if (import.meta.env.DEV) {
+  ;(window as unknown as { __sound: unknown }).__sound = {
+    state,
+    get ctx() {
+      return ctx
+    },
+    get engine() {
+      return eng?.engine
+    },
+    get speed() {
+      return speed
+    },
+    drive,
+  }
+}
