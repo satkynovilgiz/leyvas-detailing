@@ -33,15 +33,18 @@ export function BeforeAfter({ before, after, caption, wide }: { before: Photo; a
     <figure className="m-0">
       <div
         ref={box}
-        className={`relative touch-pan-y ${wide ? 'aspect-[16/10] lg:aspect-[21/9]' : 'aspect-[16/10]'} overflow-hidden rounded-[16px] border border-line select-none`}
+        className={`relative touch-pan-y ${before.width ? '' : wide ? 'aspect-[16/10] lg:aspect-[21/9]' : 'aspect-[16/10]'} overflow-hidden rounded-[16px] border border-line select-none`}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
+        style={before.width && before.height ? { aspectRatio: `${before.width} / ${before.height}` } : undefined}
       >
-        <img src={after.src} alt={after.alt} className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" draggable={false} />
+        <img src={after.src} srcSet={after.srcSet} sizes={wide ? '(min-width: 1280px) 1216px, 100vw' : '(min-width: 1024px) 50vw, 100vw'} alt={after.alt} className="absolute inset-0 h-full w-full object-cover" loading="lazy" decoding="async" draggable={false} />
         <img
           src={before.src}
+          srcSet={before.srcSet}
+          sizes={wide ? '(min-width: 1280px) 1216px, 100vw' : '(min-width: 1024px) 50vw, 100vw'}
           alt={before.alt}
           className="absolute inset-0 h-full w-full object-cover"
           style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}
