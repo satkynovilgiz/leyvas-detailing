@@ -180,3 +180,12 @@ html.has-cursor select {
   }
 }
 
+
+/* package titles: subtle metallic sheen in the package's own colour (--pkg) */
+.pkg-title {
+  color: var(--pkg);
+  background: linear-gradient(100deg, var(--pkg) 0%, color-mix(in srgb, var(--pkg) 55%, #fff) 45%, var(--pkg) 70%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
