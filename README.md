@@ -52,6 +52,11 @@ is under 6 MB. It takes about 3 minutes; the status line shows progress.
 All text facts (phone, Instagram, hours, services, packages, steps) live in
 `src/config/business.ts`. The SEO tags and LocalBusiness JSON-LD are in `index.html`.
 
+Packages are Bronze / Gold / Platinum (`PACKAGES`, each with its title colour and
+optional badge) plus `ADD_ONS` ("price varies"). There are no prices anywhere on the
+site. Add-ons picked on the cards or in the form are added to the text message. If you
+change them, update the `makesOffer` list in the JSON-LD too.
+
 ## Replace the car model
 
 1. Put a `.glb` in `public/models/` (keep it under ~5 MB; compress with
