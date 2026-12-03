@@ -5,7 +5,7 @@ import '@fontsource/unbounded/latin-500.css'
 import './index.css'
 import App from './App'
 import { sceneState } from './scene/store'
-import { isLiteMode, isLowEndDevice, isMobileDevice, prefersReducedMotion } from './lib/device'
+import { isLiteMode, isLowEndDevice, isLowMemoryDevice, isMobileDevice, prefersReducedMotion, supportsWebGL } from './lib/device'
 
 // always start at the top so the arrival intro plays from the beginning
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
@@ -19,6 +19,15 @@ const forcedQ = new URLSearchParams(location.search).get('q')
 sceneState.quality =
   forcedQ === 'high' || forcedQ === 'low' ? forcedQ : sceneState.mobile || isLowEndDevice() ? 'low' : 'high'
 sceneState.posterOnly = isLiteMode()
+// phones never run the live scene: they scrub a pre-rendered video instead, and so
+// do desktops with little memory (?mode=webgl / ?mode=video force one for testing)
+const forcedMode = new URLSearchParams(location.search).get('mode')
+sceneState.mode =
+  forcedMode === 'webgl' || forcedMode === 'video'
+    ? forcedMode
+    : sceneState.mobile || isLowMemoryDevice() || !supportsWebGL()
+      ? 'video'
+      : 'webgl'
 
 // hidden sound debug page (not linked anywhere, noindex)
 const SoundTest = lazy(() => import('./audio/SoundTest'))
