@@ -246,19 +246,32 @@ export function initSound() {
   wired = true
 
   const pref = readPref()
-  // remembered "on": start on the first real interaction (no autoplay).
+  // ON by default, no button: try to start immediately. Browsers that block autoplay
+  // keep the AudioContext suspended; then it starts on the first click / tap / key.
   // prefers-reduced-motion: stays muted until the user turns it on.
-  if (pref === 'on' && !sceneState.reducedMotion) {
+  if (pref !== 'off' && (pref === 'on' || !sceneState.reducedMotion)) {
     state.enabled = true
-    const once = () => {
-      window.removeEventListener('pointerdown', once)
-      window.removeEventListener('keydown', once)
-      if (!state.enabled) return
-      unlock()
-      start(false)
+    const events = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const
+    let begun = false
+    const begin = () => {
+      if (begun) return
+      begun = true
+      events.forEach((e) => window.removeEventListener(e, onGesture, true))
+      if (state.enabled) start(true)
     }
-    window.addEventListener('pointerdown', once)
-    window.addEventListener('keydown', once)
+    const onGesture = () => {
+      unlock()
+      if (ctx?.state === 'running') begin()
+      else ctx?.resume().then(begin, () => {})
+      if (!ctx) begin() // no Web Audio: file fallback
+    }
+    events.forEach((e) => window.addEventListener(e, onGesture, true))
+    // autoplay attempt
+    unlock()
+    if (ctx) {
+      ctx.resume().then(() => ctx?.state === 'running' && begin(), () => {})
+      setTimeout(() => ctx?.state === 'running' && begin(), 400)
+    }
   }
 
   ScrollTrigger.create({

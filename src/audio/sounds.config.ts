@@ -5,7 +5,8 @@
  * when Web Audio is unavailable. Re-export them from /sound-test after tweaks.
  */
 
-export const STORAGE_KEY = 'leyvas-sound'
+// v2: sound now defaults to on, so earlier saved choices are reset
+export const STORAGE_KEY = 'leyvas-sound-v2'
 
 export type Bus = 'engine' | 'sfx' | 'ui' | 'ambient'
 

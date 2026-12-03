@@ -60,10 +60,11 @@ Until you add real photos, the section shows labelled placeholders.
 
 ## Sound
 
-Muted by default. The loader offers "Enter with sound" / "Enter without sound" (remembered
-in localStorage), and the equalizer button in the nav toggles it. Nothing plays before a
-click. It mutes and suspends when the tab is hidden. Under prefers-reduced-motion it stays
-muted until the user turns it on; there are no scroll revs or whooshes in that mode.
+On by default, with no buttons. The site tries to start sound as soon as it opens; if the
+browser blocks autoplay (most do until the visitor interacts), it starts on the first click,
+tap or key press. The equalizer button in the nav turns it off (remembered in localStorage).
+It mutes and suspends when the tab is hidden. Under prefers-reduced-motion it stays muted
+until the user turns it on; there are no scroll revs or whooshes in that mode.
 
 Everything is synthesized live with Web Audio. Files in `src/audio/`:
 
@@ -84,7 +85,7 @@ Everything is synthesized live with Web Audio. Files in `src/audio/`:
 | Sound | Trigger | Code |
 |---|---|---|
 | Engine (live) | Always running once sound is on. RPM follows scroll speed and settles to idle. Pans with the camera's orbit. Muffled in the interior chapter. Level per chapter in `ENGINE.levelByChapter` | `Engine` in `synth/engine.ts` |
-| Engine start-up | Clicking "Enter with sound" or turning sound on | `Engine.startup()` |
+| Engine start-up | When sound starts (page open, or first click/tap) or is turned back on | `Engine.startup()` |
 | Engine rev | Hovering the nav "Book Now" button; also scrolling into the finale (t 4.75) | `Engine.blip()` |
 | Drive-in | Car arrival after the loader (doppler pitch drop + tire roll) | `driveIn` |
 | Headlights on | Car arrival, as the lights come on | `headlightsOn` |
