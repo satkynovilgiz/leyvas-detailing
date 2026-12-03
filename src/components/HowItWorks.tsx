@@ -10,6 +10,7 @@ gsap.registerPlugin(ScrollTrigger)
 
 export function HowItWorks() {
   const list = useRef<HTMLOListElement>(null)
+  const line = useRef<HTMLDivElement>(null)
 
   // step numbers count in (00 → 0n) and a progress line draws across
   useEffect(() => {
@@ -29,7 +30,8 @@ export function HowItWorks() {
           scrollTrigger: { trigger: el, start: 'top 80%', toggleActions: 'play none none reset' },
         })
       })
-      gsap.from('.how-line', {
+      // the line sits outside the <ol>, so target it by ref (a scoped selector missed it)
+      if (line.current) gsap.from(line.current, {
         scaleX: 0,
         transformOrigin: 'left',
         duration: 1.6,
@@ -49,7 +51,7 @@ export function HowItWorks() {
         </SplitHeading>
 
         <div className="relative mt-12">
-          <div className="how-line absolute top-0 right-0 left-0 hidden h-px bg-accent md:block" aria-hidden="true" />
+          <div ref={line} className="how-line absolute top-0 right-0 left-0 hidden h-px bg-accent md:block" aria-hidden="true" />
           <ol ref={list} className="grid gap-4 md:grid-cols-4 md:pt-8">
             {STEPS.map((s, i) => (
               <TiltCard key={s.n} as="li" delay={i * 0.1}>
