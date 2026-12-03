@@ -6,8 +6,8 @@ import { sceneState, setRevealed } from '../scene/store'
 const MAX_WAIT = 7000
 
 /**
- * Minimal 0–100 counter + logo. No buttons: sound is on by default
- * (see initSound in src/audio/SoundManager.ts).
+ * Minimal 0–100 counter + logo. No buttons: sound is off by default and is
+ * turned on from the nav toggle (see initSound in src/audio/SoundManager.ts).
  */
 export function Loader({ active }: { active: boolean }) {
   const [gone, setGone] = useState(!active)
