@@ -11,13 +11,12 @@ const LINKS = [
 ]
 
 export function Nav() {
-  const [scrolled, setScrolled] = useState(false)
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 40)
   const [open, setOpen] = useState(false)
 
   // only re-renders when crossing 40px (not on every scroll event)
   useEffect(() => {
     let cur = window.scrollY > 40
-    setScrolled(cur)
     const on = () => {
       const next = window.scrollY > 40
       if (next !== cur) setScrolled((cur = next))
