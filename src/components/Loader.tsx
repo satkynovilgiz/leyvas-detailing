@@ -1,24 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { sceneState, setRevealed } from '../scene/store'
-import { sound } from '../audio/SoundManager'
 
-/** If the visitor already chose (remembered), never hold the page longer than this. */
+/** Never hold the page longer than this. */
 const MAX_WAIT = 7000
 
 /**
- * Minimal 0–100 counter + logo, then two buttons: enter with / without sound.
- * A remembered choice skips the buttons.
+ * Minimal 0–100 counter + logo. No buttons: sound is on by default
+ * (see initSound in src/audio/SoundManager.ts).
  */
 export function Loader({ active }: { active: boolean }) {
   const [gone, setGone] = useState(!active)
-  const [needsChoice] = useState(() => active && !sound.chosen)
-  const [choice, setChoice] = useState<null | boolean>(null)
   const [loaded, setLoaded] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const count = useRef<HTMLSpanElement>(null)
   const bar = useRef<HTMLDivElement>(null)
-  const firstBtn = useRef<HTMLButtonElement>(null)
   const finishing = useRef(false)
 
   const finish = () => {
@@ -50,30 +46,20 @@ export function Loader({ active }: { active: boolean }) {
       if (shown.v === 100) setLoaded(true)
     }
     gsap.ticker.add(tick)
-    const cap = window.setTimeout(() => setLoaded(true), needsChoice ? 15000 : MAX_WAIT)
+    const cap = window.setTimeout(() => setLoaded(true), MAX_WAIT)
     return () => {
       gsap.ticker.remove(tick)
       clearTimeout(cap)
     }
-  }, [active, needsChoice])
+  }, [active])
 
-  // leave once loaded AND (choice made or not needed)
+  // leave once loaded
   useEffect(() => {
     if (!active || !loaded) return
-    if (!needsChoice || choice !== null) finish()
-  }, [active, loaded, needsChoice, choice])
-
-  useEffect(() => {
-    if (needsChoice) firstBtn.current?.focus({ preventScroll: true })
-  }, [needsChoice])
-
-  const choose = (on: boolean) => {
-    sound.setEnabled(on) // runs inside the click → allowed to unlock audio
-    setChoice(on)
-  }
+    finish()
+  }, [active, loaded])
 
   if (gone) return null
-  const preferMute = sceneState.reducedMotion
   return (
     <div
       ref={root}
@@ -93,28 +79,6 @@ export function Loader({ active }: { active: boolean }) {
         {loaded ? 'Ready' : 'Loading the 3D studio'}
       </span>
 
-      {needsChoice && (
-        <div className="mt-12 flex flex-col items-center gap-3 sm:flex-row">
-          {(preferMute ? [false, true] : [true, false]).map((on, i) => (
-            <button
-              key={String(on)}
-              ref={i === 0 ? firstBtn : undefined}
-              type="button"
-              data-sfx-skip
-              onClick={() => choose(on)}
-              disabled={choice !== null}
-              className={`btn min-w-56 ${i === 0 ? 'btn-primary' : 'btn-ghost'} disabled:opacity-60`}
-            >
-              {on ? 'Enter with sound' : 'Enter without sound'}
-            </button>
-          ))}
-        </div>
-      )}
-      {needsChoice && (
-        <p className="mt-4 text-[0.8125rem] text-faint" aria-live="polite">
-          {choice !== null && !loaded ? 'Getting the studio ready…' : 'You can change this anytime with the sound button.'}
-        </p>
-      )}
     </div>
   )
 }
