@@ -64,12 +64,11 @@ body {
 }
 
 @layer components {
-  /* Raised surface over the 3D scene: solid enough to read on, a light blur so the car behind doesn't fight the text */
+  /* Raised surface over the 3D scene. Nearly opaque instead of backdrop-filter:
+     blurring a live WebGL canvas re-blurs every frame and stalls iOS Safari. */
   .panel {
-    background: rgb(19 20 24 / 0.84);
+    background: rgb(19 20 24 / 0.94);
     border: 1px solid var(--color-line);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
   }
   .label {
     font-size: 0.875rem;

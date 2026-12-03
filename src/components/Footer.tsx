@@ -3,7 +3,7 @@ import { IconInstagram, IconPhone, IconStar } from './ui/Icons'
 
 export function Footer() {
   return (
-    <footer className="relative border-t border-line bg-bg/85 py-16 backdrop-blur-md">
+    <footer className="relative border-t border-line bg-bg/95 py-16">
       <div className="mx-auto flex max-w-7xl flex-col gap-10 px-5 sm:px-8 md:flex-row md:items-start md:justify-between">
         <div>
           <p className="display text-base">{BUSINESS.name}</p>

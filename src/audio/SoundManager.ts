@@ -5,7 +5,9 @@
  *  - The AudioContext is created inside the user's click (never autoplays).
  *  - The synth code is lazy-loaded on first enable.
  *  - Engine rpm follows scroll velocity; voices follow the 3D chapters.
- *  - Mutes (and suspends) while the tab is hidden.
+ *  - Fully STOPS (AudioContext suspended, no audio thread work) when muted, while
+ *    the tab is hidden, and while the 3D scene is paused. One-shots (form submit,
+ *    clicks) briefly wake it while the scene is paused.
  *  - Falls back to pre-rendered files when Web Audio is missing.
  */
 import gsap from 'gsap'
@@ -93,10 +95,42 @@ function setMaster(on: boolean, seconds = FADE.master) {
   if (files) files.setMaster(on ? 1 : 0)
 }
 
+// ── run / sleep ─────────────────────────────────────────────────────────────
+/** Continuous sound only runs while enabled, visible and the scene is live. */
+const shouldRun = () => state.enabled && !state.hidden && !sceneState.paused
+let sleepTimer = 0
+let wakeUntil = 0
+
+/** Bring the audio graph in line with shouldRun(): fade + suspend, or resume + fade in. */
+function sync(fade = 0.4) {
+  if (!state.loaded) return
+  clearTimeout(sleepTimer)
+  if (shouldRun() || performance.now() < wakeUntil) {
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {})
+    setMaster(true, 0.6)
+    return
+  }
+  setMaster(false, fade)
+  // after the fade: suspend the context → every voice stops, no CPU used
+  sleepTimer = window.setTimeout(() => {
+    if (!shouldRun() && performance.now() >= wakeUntil) ctx?.suspend().catch(() => {})
+  }, fade * 1000 + 80)
+}
+
+/** Let a one-shot be heard while continuous sound is asleep (scene paused). */
+function wake(ms: number) {
+  wakeUntil = Math.max(wakeUntil, performance.now() + ms)
+  if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {})
+  setMaster(true, 0.05)
+  clearTimeout(sleepTimer)
+  sleepTimer = window.setTimeout(() => sync(0.3), ms)
+}
+
 async function start(withStartup: boolean) {
   await load()
   if (!state.enabled) return
-  if (!state.hidden) setMaster(true)
+  if (sceneState.paused && !state.hidden) wake(withStartup ? 3500 : 1500)
+  else sync()
   if (withStartup) play('engineStart')
   maybeReveal()
   maybeArrival()
@@ -104,6 +138,7 @@ async function start(withStartup: boolean) {
 
 function play(name: SoundName, o: { volume?: number; speed?: number } = {}) {
   if (!state.enabled || !state.loaded || state.hidden) return
+  if (sceneState.paused && performance.now() >= wakeUntil) wake(name === 'engineStart' ? 3500 : 1500)
   if (eng) eng.play(name, o)
   else files?.play(name, o)
 }
@@ -131,7 +166,7 @@ export const sound = {
     if (on) {
       unlock()
       start(true)
-    } else setMaster(false, 0.4)
+    } else sync(0.4)
     emit()
   },
   toggle() {
@@ -203,8 +238,9 @@ function tick(_time: number, deltaMs: number) {
   speed += (target - speed) * (1 - Math.exp(-dt * 8))
   if (!state.enabled || !state.loaded) return
   const d = drive()
-  if (eng && ctx) eng.update(ctx.currentTime, dt, d)
-  else files?.update(d)
+  if (eng && ctx) {
+    if (ctx.state === 'running') eng.update(ctx.currentTime, dt, d)
+  } else files?.update(d)
 
   // the bell lands where the light bar finishes its pass
   if (prevSweep < SPARKLE_BELL_AT && fx.sweep >= SPARKLE_BELL_AT && sceneState.tTarget > sceneState.t - 0.05) {
@@ -285,21 +321,19 @@ export function initSound() {
   })
   gsap.ticker.add(tick)
 
+  let wasPaused = sceneState.paused
   subscribeScene(() => {
     maybeReveal()
     maybeArrival()
+    if (sceneState.paused !== wasPaused) {
+      wasPaused = sceneState.paused
+      sync(0.5)
+    }
   })
 
   document.addEventListener('visibilitychange', () => {
     state.hidden = document.hidden
-    if (!state.enabled || !state.loaded) return
-    if (document.hidden) {
-      setMaster(false, 0.2)
-      setTimeout(() => document.hidden && ctx?.suspend().catch(() => {}), 260)
-    } else {
-      ctx?.resume().catch(() => {})
-      setMaster(true, 0.6)
-    }
+    sync(document.hidden ? 0.2 : 0.6)
   })
 
   // UI: rev on "Book Now", soft tick on other buttons/links, click on CTAs

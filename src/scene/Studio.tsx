@@ -1,6 +1,6 @@
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { Mesh, MeshStandardMaterial } from 'three'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, MeshReflectorMaterial } from '@react-three/drei'
 
 /** Dark studio: glossy floor, overhead light strips, studio HDRI + light formers. */
@@ -10,6 +10,14 @@ export function Studio({ quality, reflector }: { quality: 'high' | 'low'; reflec
   const k = quality === 'high' ? 1 : 1.4
   // scene.environmentIntensity overrides envMapIntensity unless the material has
   // its own envMap, so hand the floor the env texture to keep its reflection dim
+  const scene = useThree((s) => s.scene)
+  useLayoutEffect(() => {
+    const m = floor.current.material as MeshStandardMaterial
+    if (scene.environment && m.envMap !== scene.environment) {
+      m.envMap = scene.environment
+      m.needsUpdate = true
+    }
+  }, [scene])
   useFrame(({ scene }) => {
     const m = floor.current.material as MeshStandardMaterial
     if (scene.environment && m.envMap !== scene.environment) {
@@ -42,8 +50,10 @@ export function Studio({ quality, reflector }: { quality: 'high' | 'low'; reflec
         <Lightformer form="ring" color="#3BA7FF" intensity={1.2 * k} position={[0, 3, -9]} scale={4} />
       </Environment>
 
-      {/* one real area light for a crisp light-strip highlight along the clearcoat */}
-      <rectAreaLight position={[0, 4.2, 0]} rotation={[-Math.PI / 2, 0, 0]} width={8} height={0.6} intensity={7} color="#ffffff" />
+      {/* one real area light for a crisp light-strip highlight along the clearcoat (desktop only) */}
+      {quality === 'high' && (
+        <rectAreaLight position={[0, 4.2, 0]} rotation={[-Math.PI / 2, 0, 0]} width={8} height={0.6} intensity={7} color="#ffffff" />
+      )}
       {/* visible light strips (show up in the floor reflection) */}
       {[0, 2.6, -2.6].map((z) => (
         <mesh key={z} position={[0, 4.3, z]} rotation={[Math.PI / 2, 0, 0]}>

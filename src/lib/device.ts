@@ -19,3 +19,14 @@ export function supportsWebGL() {
     return false
   }
 }
+
+/** Low-end hardware: few cores or little memory → simplified scene. */
+export const isLowEndDevice = () => {
+  if (typeof navigator === 'undefined') return false
+  const cores = navigator.hardwareConcurrency || 8
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8
+  return cores <= 4 || mem <= 4
+}
+
+/** ?lite=1 → poster only, no WebGL. */
+export const isLiteMode = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('lite') === '1'
