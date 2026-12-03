@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
-import { BUSINESS, PACKAGE_LABELS } from '../config/business'
+import { ADD_ONS, BUSINESS, PACKAGE_LABELS, type AddOn } from '../config/business'
 import { useBooking } from '../state/booking'
 import { smsHref } from '../lib/sms'
 import { sound } from '../audio/SoundManager'
@@ -11,13 +11,14 @@ import { IconInstagram, IconMessage, IconPhone } from './ui/Icons'
 type Fields = { name: string; phone: string; vehicle: string; date: string; city: string; notes: string }
 const EMPTY: Fields = { name: '', phone: '', vehicle: '', date: '', city: '', notes: '' }
 
-function buildMessage(f: Fields, pkg: string) {
+function buildMessage(f: Fields, pkg: string, addOns: readonly AddOn[]) {
   const lines = [
     `Hi ${BUSINESS.name}! I'd like a quote.`,
     `Name: ${f.name}`,
     `Phone: ${f.phone}`,
     `Vehicle: ${f.vehicle}`,
     `Package: ${pkg}`,
+    addOns.length > 0 && `Add-ons: ${addOns.join(', ')}`,
     f.date && `Preferred date: ${new Date(f.date + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}`,
     f.city && `City: ${f.city}`,
     f.notes && `Notes: ${f.notes}`,
@@ -26,7 +27,9 @@ function buildMessage(f: Fields, pkg: string) {
 }
 
 export function Booking() {
-  const { pkg, setPkg } = useBooking()
+  const { pkg, setPkg, addOns, toggleAddOn } = useBooking()
+  // keep the form's order stable whatever order they were picked in
+  const chosen = ADD_ONS.filter((a) => addOns.includes(a))
   const [f, setF] = useState<Fields>(EMPTY)
   const [errors, setErrors] = useState<Partial<Record<keyof Fields, string>>>({})
   const [sent, setSent] = useState<string | null>(null)
@@ -52,7 +55,7 @@ export function Booking() {
       document.getElementById(`f-${first}`)?.focus()
       return
     }
-    const msg = buildMessage(f, PACKAGE_LABELS[pkg])
+    const msg = buildMessage(f, PACKAGE_LABELS[pkg], chosen)
     setSent(msg)
     sound.play('lockChirp')
     // small delay lets the chime start before the OS hands off to Messages
@@ -87,7 +90,7 @@ export function Booking() {
     ) : null
   const label = 'label mb-2 block'
 
-  const preview = buildMessage(f, PACKAGE_LABELS[pkg])
+  const preview = buildMessage(f, PACKAGE_LABELS[pkg], chosen)
     .split('\n')
     .filter((l) => !/:\s*$/.test(l))
     .join('\n')
@@ -167,6 +170,27 @@ export function Booking() {
                 </label>
                 <input {...field('date')} className="field [color-scheme:dark]" type="date" min={today} />
               </div>
+              <fieldset className="sm:col-span-2">
+                <legend className={label}>
+                  Add-ons <span className="font-normal normal-case text-faint">(price varies)</span>
+                </legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {ADD_ONS.map((a) => (
+                    <label
+                      key={a}
+                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] border border-line bg-white/[0.02] px-3 text-[0.9375rem] transition-colors hover:border-white/[0.2] has-[:checked]:border-accent/50 has-[:checked]:bg-accent/[0.06]"
+                    >
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 shrink-0 accent-[#3ba7ff]"
+                        checked={addOns.includes(a)}
+                        onChange={(e) => toggleAddOn(a, e.target.checked)}
+                      />
+                      {a}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <div className="sm:col-span-2">
                 <label htmlFor="f-city" className={label}>
                   City

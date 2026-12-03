@@ -15,26 +15,47 @@ npm run build      # production build → dist/
 npm run preview    # serve the build at http://localhost:4173
 ```
 
-URL flags: `?lite=1` shows the poster only (no WebGL). Dev-only: `?q=high` / `?q=low`
-force the 3D quality tier, and `?rm=1` simulates prefers-reduced-motion.
+URL flags: `?lite=1` shows the poster only (no WebGL), `?mode=video` / `?mode=webgl`
+force the background mode. Dev-only: `?q=high` / `?q=low` force the 3D quality tier,
+and `?rm=1` simulates prefers-reduced-motion.
 
 ## Performance safeguards
 
-- The quality tier (phones / ≤4 cores / ≤4 GB memory → `low`) is picked once at startup
-  and never changes. When fps stays low, dpr steps down (at most twice, never back up),
-  then bloom/chromatic aberration are dropped once.
-- Phones load the 3D in the background after the page has loaded, behind the poster.
-  Every shader is compiled before the canvas is shown (`src/scene/Warmup.tsx`), so
-  scrolling never triggers a compile.
-- Rendering pauses while the tab is hidden and, on phones, at the bottom of the page.
-  Sound is fully suspended when muted, hidden, or paused.
-- Falls back to the poster if WebGL is lost (e.g. iOS out of memory) or the first 3 s
-  average under 25 fps.
+- **Phones never run WebGL.** They scrub a pre-rendered video of the same scene
+  (`public/video/scroll-mobile.*`, 720×1280) from the scroll position. Desktops with
+  ≤ 4 GB memory use the landscape version (`scroll-landscape.*`). The poster shows
+  until the video can play through. See `src/components/ScrollVideo.tsx`.
+- Desktops run the live scene. The quality tier (≤ 4 cores → `low`) is picked once at
+  startup. When fps stays low, dpr steps down (at most twice), then bloom and
+  chromatic aberration are dropped once. If the first 4 s average under 45 fps, or the
+  WebGL context is lost, the page switches to the scroll video.
+- Every shader is compiled before the canvas is shown (`src/scene/Warmup.tsx`).
+- Nothing writes to `<html>` per frame: the scrim's opacity is set on its own element,
+  only when it changes. Tilt / magnetic effects are mouse-only and measure once.
+- Rendering and sound stop while the tab is hidden.
+
+### Re-render the scroll videos
+
+After changing the scene or `src/scene/timeline.ts`, run `npm run dev` and open (in a
+desktop browser window larger than the video):
+
+- `http://localhost:5173/?render=portrait` → `public/video/scroll-mobile.mp4/.webm/-poster.webp`
+- `http://localhost:5173/?render=landscape` → `public/video/scroll-landscape.*`
+
+The page steps through t = 0 → 6 (9 s at 30 fps), uploads each frame to the dev
+server and encodes with the bundled ffmpeg: H.264 with every frame a keyframe
+(instant seeking), faststart, no audio, plus a VP9 webm. CRF is raised until each file
+is under 6 MB. It takes about 3 minutes; the status line shows progress.
 
 ## Edit business details
 
 All text facts (phone, Instagram, hours, services, packages, steps) live in
 `src/config/business.ts`. The SEO tags and LocalBusiness JSON-LD are in `index.html`.
+
+Packages are Bronze / Gold / Platinum (`PACKAGES`, each with its title colour and
+optional badge) plus `ADD_ONS` ("price varies"). There are no prices anywhere on the
+site. Add-ons picked on the cards or in the form are added to the text message. If you
+change them, update the `makesOffer` list in the JSON-LD too.
 
 ## Replace the car model
 
@@ -75,13 +96,15 @@ Until you add real photos, the section shows labelled placeholders.
 
 ## Sound
 
-On by default, with no buttons. The site tries to start sound as soon as it opens; if the
-browser blocks autoplay (most do until the visitor interacts), it starts on the first click,
-tap or key press. The equalizer button in the nav turns it off (remembered in localStorage).
-It mutes and suspends when the tab is hidden. Under prefers-reduced-motion it stays muted
-until the user turns it on; there are no scroll revs or whooshes in that mode.
+Off by default. The **🔊 Sound** button in the nav turns it on (remembered in
+localStorage; a returning visitor who left it on hears it again after their first tap
+or click). It fully suspends the AudioContext when muted or when the tab is hidden.
 
-Everything is synthesized live with Web Audio. Files in `src/audio/`:
+On phones there is no live synth: `src/audio/MobilePlayer.ts` plays the pre-rendered
+files below as one-shots, one per chapter when scrolling into it
+(`MOBILE_CHAPTER_SOUNDS` in `sounds.config.ts`), plus clicks and whooshes.
+
+On desktop everything is synthesized live with Web Audio. Files in `src/audio/`:
 
 | File | What it is |
 |---|---|
@@ -99,8 +122,8 @@ Everything is synthesized live with Web Audio. Files in `src/audio/`:
 
 | Sound | Trigger | Code |
 |---|---|---|
-| Engine (live) | Always running once sound is on. RPM follows scroll speed and settles to idle. Pans with the camera's orbit. Muffled in the interior chapter. Level per chapter in `ENGINE.levelByChapter` | `Engine` in `synth/engine.ts` |
-| Engine start-up | When sound starts (page open, or first click/tap) or is turned back on | `Engine.startup()` |
+| Engine (live) | Desktop only. Always running once sound is on. RPM follows scroll speed and settles to idle. Pans with the camera's orbit. Muffled in the interior chapter. Level per chapter in `ENGINE.levelByChapter` | `Engine` in `synth/engine.ts` |
+| Engine start-up | When sound is turned on | `Engine.startup()` |
 | Engine rev | Hovering the nav "Book Now" button; also scrolling into the finale (t 4.75) | `Engine.blip()` |
 | Drive-in | Car arrival after the loader (doppler pitch drop + tire roll) | `driveIn` |
 | Headlights on | Car arrival, as the lights come on | `headlightsOn` |

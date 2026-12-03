@@ -10,7 +10,7 @@ import { CameraRig } from './CameraRig'
 import { Effects } from './Effects'
 import { CAMERA_KEYS } from './timeline'
 import gsap from 'gsap'
-import { emit, sceneState, setPosterOnly, setProgress, subscribe } from './store'
+import { emit, sceneState, setProgress, setVideoMode, subscribe } from './store'
 
 /**
  * Reduced motion renders on demand. Keep invalidating for a few seconds after
@@ -68,10 +68,11 @@ function FrameGate() {
 }
 
 /**
- * Safety net: if the first 3 s after the scene is shown average under 25 fps,
- * the device can't run it — fall back to the poster for this visit.
+ * Safety net: if the first 4 s after the scene is shown average under 45 fps,
+ * the device can't run it smoothly: swap to the pre-rendered scroll video.
  */
-const MIN_FPS = 25
+const MIN_FPS = 45
+const GUARD_SECONDS = 4
 function FpsGuard() {
   const acc = useRef({ start: 0, frames: 0, done: false })
   useFrame(() => {
@@ -90,10 +91,10 @@ function FpsGuard() {
     }
     a.frames++
     const sec = (now - a.start) / 1000
-    if (sec >= 3) {
+    if (sec >= GUARD_SECONDS) {
       a.done = true
       const fps = a.frames / sec
-      if (fps < MIN_FPS) setPosterOnly(`average ${fps.toFixed(1)} fps in the first 3 s`)
+      if (fps < MIN_FPS) setVideoMode(`average ${fps.toFixed(1)} fps in the first ${GUARD_SECONDS} s`)
     }
   })
   return null
@@ -119,10 +120,11 @@ function ProgressReporter() {
  */
 const DPR_STEPS = 2
 
-export default function Experience() {
+/** `capture`: dev video render (fixed dpr 1, no fps safety nets that would change the look). */
+export default function Experience({ children, capture = false }: { children?: React.ReactNode; capture?: boolean } = {}) {
   const mobile = sceneState.mobile
   const quality = sceneState.quality
-  const [dpr, setDpr] = useState(() => (mobile ? 1 : Math.min(window.devicePixelRatio, 1.5)))
+  const [dpr, setDpr] = useState(() => (mobile || capture ? 1 : Math.min(window.devicePixelRatio, 1.5)))
   const [effects, setEffects] = useState(true)
   const steps = useRef(0)
   // only judge fps once the scene has been on screen for 2 s (loading, shader
@@ -172,16 +174,16 @@ export default function Experience() {
         stencil: false,
       }}
       onCreated={({ gl }) => {
-        // iOS drops the WebGL context when memory runs out: keep the poster, don't crash
-        gl.domElement.addEventListener('webglcontextlost', () => setPosterOnly('WebGL context lost'), { once: true })
+        // the WebGL context can be dropped when memory runs out: switch to the video
+        gl.domElement.addEventListener('webglcontextlost', () => setVideoMode('WebGL context lost'), { once: true })
       }}
       aria-hidden="true"
       tabIndex={-1}
     >
-      {monitor && effects && <PerformanceMonitor bounds={() => (mobile ? [50, 58] : [40, 56])} onDecline={decline} />}
+      {!capture && monitor && effects && <PerformanceMonitor bounds={() => (mobile ? [50, 58] : [40, 56])} onDecline={decline} />}
       <ProgressReporter />
-      <FrameGate />
-      <FpsGuard />
+      {!capture && <FrameGate />}
+      {!capture && <FpsGuard />}
       <DemandSettler />
       <Suspense fallback={null}>
         <Studio quality={quality} reflector={reflector} />
@@ -190,6 +192,7 @@ export default function Experience() {
       </Suspense>
       <CameraRig />
       {import.meta.env.DEV && <PosterCapture />}
+      {children}
     </Canvas>
   )
 }

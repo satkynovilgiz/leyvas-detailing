@@ -6,19 +6,25 @@ export function BeforeAfter({ before, after, caption, wide }: { before: Photo; a
   const [pos, setPos] = useState(50)
   const box = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
+  // measured once per drag, not on every pointermove
+  const rect = useRef<DOMRect | null>(null)
 
   const fromEvent = useCallback((clientX: number) => {
-    const r = box.current!.getBoundingClientRect()
+    const r = rect.current ?? box.current!.getBoundingClientRect()
     setPos(Math.max(0, Math.min(100, ((clientX - r.left) / r.width) * 100)))
   }, [])
 
   const down = (e: PointerEvent) => {
     dragging.current = true
+    rect.current = box.current!.getBoundingClientRect()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     fromEvent(e.clientX)
   }
   const move = (e: PointerEvent) => dragging.current && fromEvent(e.clientX)
-  const up = () => (dragging.current = false)
+  const up = () => {
+    dragging.current = false
+    rect.current = null
+  }
   const key = (e: KeyboardEvent) => {
     const step = e.shiftKey ? 10 : 2
     if (e.key === 'ArrowLeft') setPos((p) => Math.max(0, p - step))

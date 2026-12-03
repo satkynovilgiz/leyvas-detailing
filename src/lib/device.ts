@@ -8,8 +8,14 @@ export const isMobileDevice = () =>
   typeof window !== 'undefined' &&
   (window.matchMedia('(max-width: 820px)').matches || window.matchMedia('(pointer: coarse)').matches)
 
+/** Any touch input at all (phones, tablets, touch laptops). */
+export const isTouchDevice = () =>
+  typeof window !== 'undefined' &&
+  (window.matchMedia('(any-pointer: coarse)').matches || (navigator.maxTouchPoints ?? 0) > 0)
+
+/** Mouse/trackpad device without touch: cursor-follow effects are worth running. */
 export const hasFinePointer = () =>
-  typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+  typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches && !isTouchDevice()
 
 export function supportsWebGL() {
   try {
@@ -30,3 +36,10 @@ export const isLowEndDevice = () => {
 
 /** ?lite=1 → poster only, no WebGL. */
 export const isLiteMode = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('lite') === '1'
+
+/** deviceMemory <= 4 GB (Chromium only; unknown elsewhere → false). */
+export const isLowMemoryDevice = () => {
+  if (typeof navigator === 'undefined') return false
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+  return mem !== undefined && mem <= 4
+}

@@ -23,7 +23,6 @@
 }
 
 :root {
-  --scene-scrim: 0;
   color-scheme: dark;
 }
 
@@ -181,18 +180,12 @@ html.has-cursor select {
   }
 }
 
-/* sound toggle equalizer: live state of the sound system */
-.eq-bar {
-  height: 30%;
-  animation: eq 1.1s ease-in-out infinite;
-  transition: height 0.4s var(--ease-out), background-color 0.4s;
-}
-@keyframes eq {
-  0%, 100% { height: 25%; }
-  25% { height: 95%; }
-  50% { height: 45%; }
-  75% { height: 75%; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .eq-bar { animation: none; height: 60%; }
+
+/* package titles: subtle metallic sheen in the package's own colour (--pkg) */
+.pkg-title {
+  color: var(--pkg);
+  background: linear-gradient(100deg, var(--pkg) 0%, color-mix(in srgb, var(--pkg) 55%, #fff) 45%, var(--pkg) 70%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { sound } from '../audio/SoundManager'
 
-/** Animated equalizer bars; static when muted. */
+/** Small labelled "🔊 Sound" switch. Off by default; the first tap turns it on. */
 export function SoundToggle() {
   const on = useSyncExternalStore(sound.subscribe, () => sound.enabled)
   return (
@@ -9,20 +9,18 @@ export function SoundToggle() {
       type="button"
       onClick={() => sound.toggle()}
       aria-pressed={on}
-      aria-label={on ? 'Turn sound off' : 'Turn sound on'}
-      title={on ? 'Sound on' : 'Sound off'}
+      aria-label="Sound"
+      title={on ? 'Sound is on, tap to mute' : 'Sound is off, tap to turn on'}
       data-sfx-skip
-      className="group relative grid h-10 w-10 place-items-center rounded-[10px] border border-white/[0.14] bg-white/[0.04] transition-colors duration-150 hover:border-white/[0.28]"
+      data-sound-toggle
+      className={`inline-flex h-10 items-center gap-1.5 rounded-[10px] border px-3 text-sm transition-colors duration-150 ${
+        on ? 'border-accent/60 bg-accent/10 text-fg' : 'border-white/[0.14] bg-white/[0.04] text-muted hover:border-white/[0.28] hover:text-fg'
+      }`}
     >
-      <span className="flex h-4 items-end gap-[3px]" aria-hidden="true">
-        {[0, 1, 2, 3].map((i) => (
-          <span
-            key={i}
-            className={`eq-bar w-[3px] rounded-full ${on ? 'bg-accent' : 'bg-faint'}`}
-            style={{ animationDelay: `${i * -0.23}s`, animationPlayState: on ? 'running' : 'paused', height: on ? undefined : '25%' }}
-          />
-        ))}
+      <span aria-hidden="true" className={on ? '' : 'opacity-60 grayscale'}>
+        {on ? '🔊' : '🔇'}
       </span>
+      <span>Sound</span>
     </button>
   )
 }
