@@ -64,42 +64,61 @@ export const SERVICES: {
   },
 ]
 
-export type PackageId = 'exterior' | 'full' | 'interior'
+export type PackageId = 'bronze' | 'gold' | 'platinum'
 
+/** The owner's packages. No prices anywhere: every car is quoted. */
 export const PACKAGES: {
   id: PackageId
   name: string
-  tagline: string
+  /** small badge above the title */
+  badge?: string
+  /** title accent colour (subtle metallic) */
+  accent: string
   featured?: boolean
   includes: string[]
 }[] = [
   {
-    id: 'exterior',
-    name: 'Exterior',
-    tagline: 'For a clean, shining outside',
-    includes: ['Exterior hand wash', 'Wax & polish', 'Wheel detailing'],
+    id: 'bronze',
+    name: 'Bronze',
+    accent: '#B0804F',
+    includes: ['Light vacuum', 'Interior wipe down', 'Exterior contact wash'],
   },
   {
-    id: 'full',
-    name: 'Full Detail',
-    tagline: 'Inside and out, the complete treatment',
+    id: 'gold',
+    name: 'Gold',
+    badge: 'Most popular',
+    accent: '#C9A86A',
     featured: true,
-    includes: ['Exterior hand wash', 'Wax & polish', 'Wheel detailing', 'Interior cleaning'],
+    includes: ['Heavy vacuum', 'Detailed interior clean', 'Exterior contact wash', 'Exterior hydrophobic sealant', 'And more'],
   },
   {
-    id: 'interior',
-    name: 'Interior',
-    tagline: 'For a fresh, clean cabin',
-    includes: ['Interior cleaning'],
+    id: 'platinum',
+    name: 'Platinum',
+    badge: 'Full treatment',
+    accent: '#D9DEE5',
+    includes: ['Heavy vacuum', 'Detailed interior clean', 'Exterior contact wash', 'Clay bar reset', 'Wax', 'And more'],
   },
 ]
 
 export const PACKAGE_LABELS: Record<PackageId | 'unsure', string> = {
-  exterior: 'Exterior',
-  full: 'Full Detail',
-  interior: 'Interior',
+  bronze: 'Bronze',
+  gold: 'Gold',
+  platinum: 'Platinum',
   unsure: 'Not sure yet',
 }
+
+/** Add-ons on top of any package. Price varies. */
+export const ADD_ONS = [
+  'Paint correction',
+  'Interior UV protectant coat',
+  'Ceramic coating',
+  'Extraction',
+  'Headlight restoration',
+  'Odor removal',
+  'Polishing',
+] as const
+
+export type AddOn = (typeof ADD_ONS)[number]
 
 export const VEHICLES = [
   'Daily drivers',

@@ -5,7 +5,7 @@ type Pkg = PackageId | 'unsure'
 const Ctx = createContext<{ pkg: Pkg; setPkg: (p: Pkg) => void } | null>(null)
 
 export function BookingProvider({ children }: { children: ReactNode }) {
-  const [pkg, setPkg] = useState<Pkg>('full')
+  const [pkg, setPkg] = useState<Pkg>('gold')
   return <Ctx.Provider value={{ pkg, setPkg }}>{children}</Ctx.Provider>
 }
 
