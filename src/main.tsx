@@ -23,10 +23,17 @@ sceneState.posterOnly = isLiteMode()
 // hidden sound debug page (not linked anywhere, noindex)
 const SoundTest = lazy(() => import('./audio/SoundTest'))
 const isSoundTest = location.pathname.replace(/\/$/, '') === '/sound-test'
+// dev-only scroll video renderer (?render=portrait | landscape)
+const VideoRender = import.meta.env.DEV ? lazy(() => import('./dev/VideoRender')) : null
+const isVideoRender = !!VideoRender && new URLSearchParams(location.search).has('render')
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isSoundTest ? (
+    {isVideoRender && VideoRender ? (
+      <Suspense fallback={null}>
+        <VideoRender />
+      </Suspense>
+    ) : isSoundTest ? (
       <Suspense fallback={null}>
         <SoundTest />
       </Suspense>

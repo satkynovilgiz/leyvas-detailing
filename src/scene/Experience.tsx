@@ -119,10 +119,11 @@ function ProgressReporter() {
  */
 const DPR_STEPS = 2
 
-export default function Experience() {
+/** `capture`: dev video render (fixed dpr 1, no fps safety nets that would change the look). */
+export default function Experience({ children, capture = false }: { children?: React.ReactNode; capture?: boolean } = {}) {
   const mobile = sceneState.mobile
   const quality = sceneState.quality
-  const [dpr, setDpr] = useState(() => (mobile ? 1 : Math.min(window.devicePixelRatio, 1.5)))
+  const [dpr, setDpr] = useState(() => (mobile || capture ? 1 : Math.min(window.devicePixelRatio, 1.5)))
   const [effects, setEffects] = useState(true)
   const steps = useRef(0)
   // only judge fps once the scene has been on screen for 2 s (loading, shader
@@ -178,10 +179,10 @@ export default function Experience() {
       aria-hidden="true"
       tabIndex={-1}
     >
-      {monitor && effects && <PerformanceMonitor bounds={() => (mobile ? [50, 58] : [40, 56])} onDecline={decline} />}
+      {!capture && monitor && effects && <PerformanceMonitor bounds={() => (mobile ? [50, 58] : [40, 56])} onDecline={decline} />}
       <ProgressReporter />
-      <FrameGate />
-      <FpsGuard />
+      {!capture && <FrameGate />}
+      {!capture && <FpsGuard />}
       <DemandSettler />
       <Suspense fallback={null}>
         <Studio quality={quality} reflector={reflector} />
@@ -190,6 +191,7 @@ export default function Experience() {
       </Suspense>
       <CameraRig />
       {import.meta.env.DEV && <PosterCapture />}
+      {children}
     </Canvas>
   )
 }
