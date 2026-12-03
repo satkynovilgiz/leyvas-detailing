@@ -12,6 +12,9 @@
  */
 
 export const MODEL_PATH = '/models/car.glb'
+/** Lighter copy for phones / low-end devices: simplified, textures ≤1024px.
+ *  Rebuild after replacing car.glb: `node scripts/make-mobile-model.mjs` */
+export const MODEL_PATH_MOBILE = '/models/car-mobile.glb'
 
 /** Length the model is scaled to (scene units ≈ metres). */
 export const CAR_LENGTH = 4.6

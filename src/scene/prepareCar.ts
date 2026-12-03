@@ -57,12 +57,14 @@ export function makeGlass() {
   })
 }
 
-export function setupPaintMaterial(m: THREE.MeshPhysicalMaterial, color: string) {
+export function setupPaintMaterial(m: THREE.MeshPhysicalMaterial, color: string, lite = false) {
   m.color.set(color)
   m.map = null
   m.metalness = 0.55
-  m.roughness = 0.3
-  m.clearcoat = 1
+  // lite tier: no clearcoat layer (an extra BRDF per pixel); a lower base
+  // roughness keeps the gloss
+  m.roughness = lite ? 0.16 : 0.3
+  m.clearcoat = lite ? 0 : 1
   m.clearcoatRoughness = 0.03
   m.envMapIntensity = 1.6
   // iridescence from the sample's variant materials is not wanted here
@@ -70,21 +72,24 @@ export function setupPaintMaterial(m: THREE.MeshPhysicalMaterial, color: string)
   patchPaint(m)
 }
 
+/** Lite tier: materials darkened to stand in for the dropped AO map. */
+const LITE_AO_DARKEN = /tire|rim|disc|brake|mechanical|hardware/i
+
 const cache = new WeakMap<THREE.Object3D, PreparedCar>()
 
 /**
  * Normalise an arbitrary car model into car space and collect the parts.
  * Mutates the scene graph, so results are cached per scene (StrictMode safe).
  */
-export function prepareCar(scene: THREE.Object3D, sampleCount: number): PreparedCar {
+export function prepareCar(scene: THREE.Object3D, sampleCount: number, lite = false): PreparedCar {
   const hit = cache.get(scene)
   if (hit) return hit
-  const result = prepareCarUncached(scene, sampleCount)
+  const result = prepareCarUncached(scene, sampleCount, lite)
   cache.set(scene, result)
   return result
 }
 
-function prepareCarUncached(scene: THREE.Object3D, sampleCount: number): PreparedCar {
+function prepareCarUncached(scene: THREE.Object3D, sampleCount: number, lite: boolean): PreparedCar {
   const orient = new THREE.Group()
   orient.name = 'car-orient'
   orient.add(scene)
@@ -153,8 +158,15 @@ function prepareCarUncached(scene: THREE.Object3D, sampleCount: number): Prepare
         m.emissiveMap = null
         m.emissive.set('#000000')
       }
-      if (MATCH.paintPrimary.test(m.name)) setupPaintMaterial(m, PAINT_COLOR)
-      else if (MATCH.paintSecondary.test(m.name)) setupPaintMaterial(m, PAINT2_COLOR)
+      if (lite && m.isMeshPhysicalMaterial) {
+        // lite tier: drop the expensive physical layers on every material
+        m.clearcoat = 0
+        m.transmission = 0
+        m.sheen = 0
+        m.iridescence = 0
+      }
+      if (MATCH.paintPrimary.test(m.name)) setupPaintMaterial(m, PAINT_COLOR, lite)
+      else if (MATCH.paintSecondary.test(m.name)) setupPaintMaterial(m, PAINT2_COLOR, lite)
       else if (MATCH.headlight.test(m.name)) {
         m.emissive = new THREE.Color('#dff1ff')
         m.emissiveIntensity = 0
@@ -172,6 +184,12 @@ function prepareCarUncached(scene: THREE.Object3D, sampleCount: number): Prepare
         cabinMats.push(m)
       }
       if ('envMapIntensity' in m && !MATCH.paintPrimary.test(m.name)) m.envMapIntensity = m.envMapIntensity ?? 1
+      // the mobile model has no ambient-occlusion map (which mostly blocks env
+      // light in the wheel arches); dim env light + albedo on what it shaded
+      if (lite && !m.aoMap && LITE_AO_DARKEN.test(m.name)) {
+        m.envMapIntensity *= 0.3
+        m.color.multiplyScalar(0.6)
+      }
       return m
     })
     mesh.material = Array.isArray(mesh.material) ? replaced : replaced[0]

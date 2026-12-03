@@ -4,7 +4,20 @@ import { Vector2 } from 'three'
 
 const CA_OFFSET = new Vector2(0.0006, 0.0004)
 
-export function Effects({ quality }: { quality: 'high' | 'low' }) {
+/**
+ * `minimal`: the one-way "effects off" step for slow devices. The composer stays
+ * mounted (only its cheap vignette pass remains): removing the composer would
+ * switch every material from render-target to screen output and recompile them
+ * all at once (a 300–700 ms freeze).
+ */
+export function Effects({ quality, minimal = false }: { quality: 'high' | 'low'; minimal?: boolean }) {
+  if (minimal) {
+    return (
+      <EffectComposer multisampling={quality === 'high' ? 4 : 0}>
+        <Vignette offset={0.3} darkness={0.7} />
+      </EffectComposer>
+    )
+  }
   if (quality === 'low') {
     return (
       <EffectComposer multisampling={0}>

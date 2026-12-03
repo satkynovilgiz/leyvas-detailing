@@ -15,8 +15,21 @@ npm run build      # production build → dist/
 npm run preview    # serve the build at http://localhost:4173
 ```
 
-Dev-only URL flags: `?q=high` / `?q=low` force the 3D quality tier, and `?rm=1` simulates
-prefers-reduced-motion.
+URL flags: `?lite=1` shows the poster only (no WebGL). Dev-only: `?q=high` / `?q=low`
+force the 3D quality tier, and `?rm=1` simulates prefers-reduced-motion.
+
+## Performance safeguards
+
+- The quality tier (phones / ≤4 cores / ≤4 GB memory → `low`) is picked once at startup
+  and never changes. When fps stays low, dpr steps down (at most twice, never back up),
+  then bloom/chromatic aberration are dropped once.
+- Phones load the 3D in the background after the page has loaded, behind the poster.
+  Every shader is compiled before the canvas is shown (`src/scene/Warmup.tsx`), so
+  scrolling never triggers a compile.
+- Rendering pauses while the tab is hidden and, on phones, at the bottom of the page.
+  Sound is fully suspended when muted, hidden, or paused.
+- Falls back to the poster if WebGL is lost (e.g. iOS out of memory) or the first 3 s
+  average under 25 fps.
 
 ## Edit business details
 
@@ -28,7 +41,9 @@ All text facts (phone, Instagram, hours, services, packages, steps) live in
 1. Put a `.glb` in `public/models/` (keep it under ~5 MB; compress with
    `npx gltf-transform optimize in.glb out.glb --compress meshopt --palette false`).
    **`--palette false` matters**: without it material names are lost.
-2. Set `MODEL_PATH` in `src/scene/modelConfig.ts`.
+2. Set `MODEL_PATH` in `src/scene/modelConfig.ts`, then build the lighter phone copy:
+   `node scripts/make-mobile-model.mjs` (writes `public/models/car-mobile.glb`; keeps
+   paint/glass meshes intact, simplifies the rest, drops the AO map).
 3. Update the `MATCH` regexes in the same file so they match your model's material names
    (paint, glass, headlights, taillights, rims, interior), and `WHEEL_NODE` to match the
    wheel node names. Open the dev console; the model's materials and nodes are logged on load.

@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import type { PreparedCar } from './prepareCar'
-import { fx } from './store'
+import { fx, sceneState } from './store'
 
 /**
  * GPU water: every particle's motion is computed in the vertex shader from
@@ -90,6 +90,8 @@ void main() {
 }
 `
 
+const WARM = { warm: true }
+
 export function WaterFx({ prepared, quality }: { prepared: PreparedCar; quality: 'high' | 'low' }) {
   const { count, positions, normals } = prepared.samples
   const size = useThree((s) => s.size)
@@ -100,7 +102,7 @@ export function WaterFx({ prepared, quality }: { prepared: PreparedCar; quality:
   const foamRef = useRef<THREE.Points>(null!)
 
   const { sprayGeo, foamGeo, sprayMat, foamMat } = useMemo(() => {
-    const sprayN = quality === 'high' ? 6000 : 1500
+    const sprayN = quality === 'high' ? 6000 : 800
     const sGeo = new THREE.BufferGeometry()
     const target = new Float32Array(sprayN * 3)
     const nrm = new Float32Array(sprayN * 3)
@@ -116,7 +118,7 @@ export function WaterFx({ prepared, quality }: { prepared: PreparedCar; quality:
     sGeo.setAttribute('aNrm', new THREE.BufferAttribute(nrm, 3))
     sGeo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4))
 
-    const foamN = quality === 'high' ? 14000 : 4000
+    const foamN = quality === 'high' ? 14000 : 1500
     const fGeo = new THREE.BufferGeometry()
     const fp = new Float32Array(foamN * 3)
     const fn = new Float32Array(foamN * 3)
@@ -168,8 +170,8 @@ export function WaterFx({ prepared, quality }: { prepared: PreparedCar; quality:
     const time = state.clock.elapsedTime
     // pixels per world unit at distance 1
     const scale = (size.height * dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
-    const showSpray = fx.water > 0.001
-    const showFoam = fx.foam > 0.001
+    const showSpray = fx.water > 0.001 || sceneState.warming
+    const showFoam = fx.foam > 0.001 || sceneState.warming
     sprayRef.current.visible = showSpray
     foamRef.current.visible = showFoam
     if (showSpray) {
@@ -190,8 +192,8 @@ export function WaterFx({ prepared, quality }: { prepared: PreparedCar; quality:
 
   return (
     <>
-      <points ref={foamRef} geometry={foamGeo} material={foamMat} frustumCulled={false} renderOrder={2} />
-      <points ref={sprayRef} geometry={sprayGeo} material={sprayMat} frustumCulled={false} renderOrder={3} />
+      <points ref={foamRef} userData={WARM} geometry={foamGeo} material={foamMat} frustumCulled={false} renderOrder={2} />
+      <points ref={sprayRef} userData={WARM} geometry={sprayGeo} material={sprayMat} frustumCulled={false} renderOrder={3} />
     </>
   )
 }

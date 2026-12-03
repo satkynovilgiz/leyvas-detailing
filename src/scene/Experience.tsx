@@ -1,7 +1,7 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerformanceMonitor, useProgress } from '@react-three/drei'
-import { useThree } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { PosterCapture } from './PosterCapture'
 import * as THREE from 'three'
 import { Studio } from './Studio'
@@ -9,7 +9,8 @@ import { Car } from './Car'
 import { CameraRig } from './CameraRig'
 import { Effects } from './Effects'
 import { CAMERA_KEYS } from './timeline'
-import { sceneState, setProgress } from './store'
+import gsap from 'gsap'
+import { emit, sceneState, setPosterOnly, setProgress, subscribe } from './store'
 
 /**
  * Reduced motion renders on demand. Keep invalidating for a few seconds after
@@ -35,6 +36,69 @@ function DemandSettler() {
   return null
 }
 
+/**
+ * Stops the render loop when nothing needs drawing: tab hidden, poster-only, or
+ * (phones) once the camera has settled on the last chapter (Booking / Footer),
+ * where the scene sits behind the scrim and panels. Resumes as soon as needed.
+ * Runs on the GSAP ticker so it keeps checking while the canvas is paused.
+ */
+function FrameGate() {
+  const setFrameloop = useThree((s) => s.setFrameloop)
+  useEffect(() => {
+    const base = sceneState.reducedMotion ? 'demand' : 'always'
+    let cur: 'always' | 'demand' | 'never' = base
+    const check = () => {
+      const atEnd =
+        sceneState.mobile && sceneState.tTarget >= 5.98 && Math.abs(sceneState.t - sceneState.tTarget) < 0.002
+      const want = document.hidden || sceneState.posterOnly || atEnd ? 'never' : base
+      if (want === cur) return
+      cur = want
+      setFrameloop(want)
+      sceneState.paused = want === 'never'
+      emit()
+    }
+    gsap.ticker.add(check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      gsap.ticker.remove(check)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [setFrameloop])
+  return null
+}
+
+/**
+ * Safety net: if the first 3 s after the scene is shown average under 25 fps,
+ * the device can't run it — fall back to the poster for this visit.
+ */
+const MIN_FPS = 25
+function FpsGuard() {
+  const acc = useRef({ start: 0, frames: 0, done: false })
+  useFrame(() => {
+    const a = acc.current
+    if (a.done || sceneState.reducedMotion || !(sceneState.ready && sceneState.revealed)) return
+    const now = performance.now()
+    if (document.hidden) {
+      a.start = 0
+      return
+    }
+    if (!a.start) {
+      // skip the first frame (it can include the fade-in's first composite)
+      a.start = now
+      a.frames = 0
+      return
+    }
+    a.frames++
+    const sec = (now - a.start) / 1000
+    if (sec >= 3) {
+      a.done = true
+      const fps = a.frames / sec
+      if (fps < MIN_FPS) setPosterOnly(`average ${fps.toFixed(1)} fps in the first 3 s`)
+    }
+  })
+  return null
+}
+
 /** Mirrors drei's loading progress into our store without React re-renders. */
 function ProgressReporter() {
   useEffect(() => {
@@ -46,16 +110,54 @@ function ProgressReporter() {
   return null
 }
 
-// ?q=high or ?q=low forces a quality tier and turns off auto-scaling (for testing)
-const forced = new URLSearchParams(location.search).get('q') as 'high' | 'low' | null
+/**
+ * Performance policy (one-way, never oscillates):
+ *  - quality tier is fixed at startup (sceneState.quality), so heavy parts
+ *    (car prep, particles, env map, composer) are built exactly once
+ *  - on sustained low fps: lower dpr in 0.25 steps (max twice, never back up),
+ *    then drop the expensive post effects (bloom, CA) once
+ */
+const DPR_STEPS = 2
 
 export default function Experience() {
   const mobile = sceneState.mobile
-  const [quality, setQuality] = useState<'high' | 'low'>(forced ?? (mobile ? 'low' : 'high'))
-  const [dpr, setDpr] = useState(mobile ? 1.25 : Math.min(window.devicePixelRatio, 1.5))
+  const quality = sceneState.quality
+  const [dpr, setDpr] = useState(() => (mobile ? 1 : Math.min(window.devicePixelRatio, 1.5)))
   const [effects, setEffects] = useState(true)
+  const steps = useRef(0)
+  // only judge fps once the scene has been on screen for 2 s (loading, shader
+  // warm-up and the reveal fade would otherwise read as "slow")
+  const [monitor, setMonitor] = useState(false)
+  useEffect(() => {
+    let t = 0
+    const check = () => {
+      if (!t && sceneState.ready && sceneState.revealed) t = window.setTimeout(() => setMonitor(true), 2000)
+    }
+    check()
+    const unsub = subscribe(check)
+    return () => {
+      unsub()
+      clearTimeout(t)
+    }
+  }, [])
+  const dprRef = useRef(dpr)
   const reflector = !mobile && quality === 'high'
   const k = CAMERA_KEYS[0]
+
+  const decline = () => {
+    if (steps.current < DPR_STEPS && dprRef.current > 1) {
+      steps.current++
+      performance.mark('scene:decline-dpr')
+      setDpr((d) => {
+        const next = Math.max(1, d - 0.25)
+        dprRef.current = next
+        return next
+      })
+    } else {
+      performance.mark('scene:effects-off')
+      setEffects(false)
+    }
+  }
 
   return (
     <Canvas
@@ -69,34 +171,22 @@ export default function Experience() {
         toneMappingExposure: 1.05,
         stencil: false,
       }}
+      onCreated={({ gl }) => {
+        // iOS drops the WebGL context when memory runs out: keep the poster, don't crash
+        gl.domElement.addEventListener('webglcontextlost', () => setPosterOnly('WebGL context lost'), { once: true })
+      }}
       aria-hidden="true"
       tabIndex={-1}
     >
-      <PerformanceMonitor
-        bounds={() => [40, 56]}
-        flipflops={3}
-        onDecline={() => {
-          if (forced) return
-          // step down: dpr first, then quality, then post FX
-          if (dpr > 1.25) setDpr((d) => Math.max(1, d - 0.5))
-          else if (quality === 'high') setQuality('low')
-          else setEffects(false)
-        }}
-        onIncline={() => {
-          if (!mobile && dpr < Math.min(window.devicePixelRatio, 2)) setDpr((d) => Math.min(d + 0.25, 2))
-        }}
-        onFallback={() => {
-          if (forced) return
-          setQuality('low')
-          setDpr(1)
-        }}
-      />
+      {monitor && effects && <PerformanceMonitor bounds={() => (mobile ? [50, 58] : [40, 56])} onDecline={decline} />}
       <ProgressReporter />
+      <FrameGate />
+      <FpsGuard />
       <DemandSettler />
       <Suspense fallback={null}>
         <Studio quality={quality} reflector={reflector} />
         <Car quality={quality} />
-        {effects && <Effects quality={quality} />}
+        <Effects quality={quality} minimal={!effects} />
       </Suspense>
       <CameraRig />
       {import.meta.env.DEV && <PosterCapture />}

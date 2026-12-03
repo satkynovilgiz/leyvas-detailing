@@ -37,8 +37,15 @@ export class FilePlayer {
   }
 
   setMaster(v: number) {
+    const was = this.master
     this.master = v
-    if (v === 0) for (const a of this.loops.values()) a.volume = 0
+    if (v === 0) {
+      // fully stop the loops, not just volume 0
+      for (const a of this.loops.values()) {
+        a.volume = 0
+        a.pause()
+      }
+    } else if (was === 0) this.start()
   }
 
   play(name: SoundName, o: { volume?: number } = {}) {

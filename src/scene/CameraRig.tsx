@@ -7,6 +7,8 @@ import { fx, sceneState } from './store'
 
 type Proxy = Record<string, number>
 
+const right = new THREE.Vector3()
+
 /**
  * Builds one paused GSAP timeline from timeline.ts (camera + every fx track)
  * and seeks it to the smoothed scroll chapter `t` every frame.
@@ -76,7 +78,7 @@ export function CameraRig() {
     camera.position.set(proxy.px, proxy.py, proxy.pz)
     look.current.set(proxy.tx, proxy.ty, proxy.tz)
     // offset perpendicular to the view direction
-    const right = new THREE.Vector3().subVectors(look.current, camera.position).cross(camera.up).normalize()
+    right.subVectors(look.current, camera.position).cross(camera.up).normalize()
     camera.position.addScaledVector(right, par.current.x * PARALLAX.x)
     camera.position.y += par.current.y * PARALLAX.y
     camera.lookAt(look.current)

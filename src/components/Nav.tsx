@@ -39,7 +39,7 @@ export function Nav() {
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 border-b transition-[background-color,border-color] duration-300 ease-[var(--ease-out)] ${
-        scrolled || open ? 'border-line bg-bg/85 backdrop-blur-md' : 'border-transparent'
+        scrolled || open ? 'border-line bg-bg' : 'border-transparent'
       }`}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">

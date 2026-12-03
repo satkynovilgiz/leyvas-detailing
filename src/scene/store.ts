@@ -20,6 +20,14 @@ export const sceneState = {
   revealed: false,
   reducedMotion: false,
   mobile: false,
+  /** quality tier, picked ONCE at startup (main.tsx) and never changed */
+  quality: 'high' as 'high' | 'low',
+  /** poster-only mode: ?lite=1, WebGL context lost, or too slow */
+  posterOnly: false,
+  /** render loop paused (tab hidden / settled at the bottom of the page on phones) */
+  paused: false,
+  /** true while Warmup compiles shaders: hidden effect meshes stay visible */
+  warming: false,
   /** engine position relative to the camera, for audio: -1 (left) .. 1 (right) */
   enginePan: 0,
   /** distance attenuation for the engine sound, 0..1 */
@@ -73,4 +81,12 @@ export function setRevealed() {
 
 if (import.meta.env.DEV) {
   ;(window as unknown as { __lb: unknown }).__lb = { sceneState, fx }
+}
+
+/** Give up on the live scene and keep the poster (context lost, too slow, ?lite=1). */
+export function setPosterOnly(reason: string) {
+  if (sceneState.posterOnly) return
+  sceneState.posterOnly = true
+  console.info(`[scene] poster only: ${reason}`)
+  emit()
 }

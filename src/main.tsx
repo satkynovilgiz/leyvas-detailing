@@ -5,7 +5,7 @@ import '@fontsource/unbounded/latin-500.css'
 import './index.css'
 import App from './App'
 import { sceneState } from './scene/store'
-import { isMobileDevice, prefersReducedMotion } from './lib/device'
+import { isLiteMode, isLowEndDevice, isMobileDevice, prefersReducedMotion } from './lib/device'
 
 // always start at the top so the arrival intro plays from the beginning
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
@@ -13,6 +13,12 @@ if (!location.hash) window.scrollTo(0, 0)
 
 sceneState.reducedMotion = prefersReducedMotion()
 sceneState.mobile = isMobileDevice()
+// quality tier is decided once here and never changes at runtime
+// (?q=high / ?q=low force a tier for testing)
+const forcedQ = new URLSearchParams(location.search).get('q')
+sceneState.quality =
+  forcedQ === 'high' || forcedQ === 'low' ? forcedQ : sceneState.mobile || isLowEndDevice() ? 'low' : 'high'
+sceneState.posterOnly = isLiteMode()
 
 // hidden sound debug page (not linked anywhere, noindex)
 const SoundTest = lazy(() => import('./audio/SoundTest'))

@@ -1,17 +1,18 @@
-import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, useGLTF } from '@react-three/drei'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import gsap from 'gsap'
-import { MODEL_PATH } from './modelConfig'
+import { MODEL_PATH, MODEL_PATH_MOBILE } from './modelConfig'
 import { prepareCar, type PreparedCar } from './prepareCar'
 import { buildPlaceholderCar } from './placeholderCar'
 import { paintUniforms, wheelUniforms } from './paintShader'
-import { fx, sceneState, setReady, subscribe } from './store'
+import { fx, sceneState, subscribe } from './store'
 import { INTRO } from './timeline'
 import { WaterFx } from './WaterFx'
 import { CarLights } from './CarLights'
+import { Warmup } from './Warmup'
 
 let ktx2: KTX2Loader | null = null
 function getKTX2(gl: THREE.WebGLRenderer) {
@@ -26,11 +27,11 @@ interface Props {
 function GltfCar({ quality }: Props) {
   const gl = useThree((s) => s.gl)
   // extendLoader types come from three-stdlib; three's KTX2Loader is API-compatible
-  const gltf = useGLTF(MODEL_PATH, false, true, (loader) =>
+  const gltf = useGLTF(quality === 'high' ? MODEL_PATH : MODEL_PATH_MOBILE, false, true, (loader) =>
     loader.setKTX2Loader(getKTX2(gl) as unknown as Parameters<typeof loader.setKTX2Loader>[0]),
   )
   const prepared = useMemo(
-    () => prepareCar(gltf.scene, quality === 'high' ? 5000 : 1600),
+    () => (performance.mark('scene:prepare'), prepareCar(gltf.scene, quality === 'high' ? 5000 : 1600, quality === 'low')),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [gltf.scene],
   )
@@ -75,10 +76,19 @@ function CarRig({ prepared, quality }: { prepared: PreparedCar; quality: 'high' 
   const lastX = useRef(INTRO.startX)
   const spinAngle = useRef(0)
 
-  // ready as soon as the car exists in the scene
-  useEffect(() => {
-    setReady()
-  }, [])
+  // hand every material the env map before the first compile (Warmup), so
+  // assigning it later doesn't trigger a recompile mid-scroll
+  const scene = useThree((s) => s.scene)
+  useLayoutEffect(() => {
+    const env = scene.environment
+    if (!env) return
+    for (const m of prepared.allMats) {
+      if (m.envMap !== env) {
+        m.envMap = env
+        m.needsUpdate = true
+      }
+    }
+  }, [scene, prepared])
 
   // arrival intro once the loader has revealed the scene
   useEffect(() => {
@@ -183,6 +193,7 @@ function CarRig({ prepared, quality }: { prepared: PreparedCar; quality: 'high' 
       />
       <WaterFx prepared={prepared} quality={quality} />
       <CarLights prepared={prepared} quality={quality} />
+      <Warmup />
     </group>
   )
 }
