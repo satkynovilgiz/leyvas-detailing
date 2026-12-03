@@ -14,7 +14,7 @@ import { fx, sceneState, setRevealed } from '../scene/store'
 
 const Experience = lazy(() => import('../scene/Experience'))
 
-export const VIDEO_RENDER = {
+const VIDEO_RENDER = {
   fps: 30,
   seconds: 9,
   portrait: { w: 720, h: 1280, name: 'scroll-mobile' },
