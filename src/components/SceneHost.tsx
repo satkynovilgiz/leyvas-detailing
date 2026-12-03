@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
-import { registerScrim, sceneState, subscribe } from '../scene/store'
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { registerScrim, sceneState, setReady, subscribe } from '../scene/store'
+import { ScrollVideo, type VideoKind } from './ScrollVideo'
 import { MODEL_PATH, MODEL_PATH_MOBILE } from '../scene/modelConfig'
 import { supportsWebGL } from '../lib/device'
 
@@ -18,47 +19,48 @@ function prefetchAssets() {
 function useSceneFlags() {
   return useSyncExternalStore(
     subscribe,
-    () => `${sceneState.ready}|${sceneState.revealed}|${sceneState.posterOnly}`,
-    () => 'false|false|false',
+    () => `${sceneState.ready}|${sceneState.revealed}|${sceneState.posterOnly}|${sceneState.mode}`,
+    () => 'false|false|false|webgl',
   )
 }
 
+/** Portrait screens get the 720x1280 render, everything else the 1280x720 one. */
+const videoKind = (): VideoKind => (window.innerHeight > window.innerWidth ? 'portrait' : 'landscape')
+
 /**
- * Fixed background layer: static poster → WebGL scene (lazy) → scrim.
+ * Fixed background layer: static poster → WebGL scene (lazy) or scroll video → scrim.
  * Text and CTAs never wait for any of this.
+ *
+ * Phones never mount the <Canvas>: they get the pre-rendered scroll video.
  */
 export function SceneHost({ enabled }: { enabled: boolean }) {
-  const [load, setLoad] = useState(false)
+  const [webglOk] = useState(supportsWebGL)
   const flags = useSceneFlags()
   const [ready, revealed, posterOnly] = flags.split('|').map((v) => v === 'true')
+  const video = flags.endsWith('|video')
 
+  // ── video mode: mount the <video> once the page has loaded ────────────────
+  const [videoOn, setVideoOn] = useState(false)
+  const [videoReady, setVideoReady] = useState(false)
+  const [kind] = useState(videoKind)
+  const onVideoReady = useCallback(() => setVideoReady(true), [])
   useEffect(() => {
-    if (!enabled || sceneState.posterOnly || !supportsWebGL()) return
-    let idle = 0
-    let timer = 0
-    const go = () => {
-      prefetchAssets()
-      setLoad(true)
-    }
-    // phones: the poster (a render of the same scene) shows first; the 3D loads in
-    // the background after the page has loaded and the main thread is idle, and is
-    // only revealed once its shaders are compiled (see Warmup in Experience.tsx).
-    // Nothing heavy ever runs inside a touch or scroll handler.
-    const afterLoad = () => {
-      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(go, { timeout: 1500 })
-      else timer = window.setTimeout(go, 1500)
-    }
-    if (!sceneState.mobile) timer = window.setTimeout(go, 0)
-    else if (document.readyState === 'complete') afterLoad()
-    else window.addEventListener('load', afterLoad, { once: true })
-    return () => {
-      window.removeEventListener('load', afterLoad)
-      clearTimeout(timer)
-      if (idle) window.cancelIdleCallback?.(idle)
-    }
-  }, [enabled])
+    if (!enabled || !video || posterOnly) return
+    // nothing to compile or load for the loader to wait on
+    setReady()
+    const go = () => setVideoOn(true)
+    if (document.readyState === 'complete') go()
+    else window.addEventListener('load', go, { once: true })
+    return () => window.removeEventListener('load', go)
+  }, [enabled, video, posterOnly])
 
-  const showScene = ready && revealed && !posterOnly
+  // ── webgl mode (desktops only) ───────────────────────────────────────────
+  const load = enabled && !video && !posterOnly && webglOk
+  useEffect(() => {
+    if (load) prefetchAssets()
+  }, [load])
+
+  const showScene = !posterOnly && (video ? videoReady && revealed : ready && revealed)
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0" aria-hidden="true">
@@ -75,7 +77,15 @@ export function SceneHost({ enabled }: { enabled: boolean }) {
           decoding="async"
         />
       </picture>
-      {load && !posterOnly && (
+      {videoOn && video && !posterOnly && (
+        <div
+          className="absolute inset-0 transition-opacity duration-[900ms] ease-out"
+          style={{ opacity: showScene ? 1 : 0 }}
+        >
+          <ScrollVideo kind={kind} onReady={onVideoReady} />
+        </div>
+      )}
+      {load && !video && !posterOnly && (
         <div
           className="absolute inset-0 transition-opacity duration-[1600ms] ease-out"
           style={{ opacity: showScene ? 1 : 0 }}
