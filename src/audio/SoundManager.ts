@@ -1,8 +1,10 @@
 /**
  * Site sound: public API + the link between the page/scene and the synth.
  *
- *  - OFF by default; the choice is remembered in localStorage.
+ *  - OFF by default; the nav "Sound" toggle turns it on (choice remembered).
  *  - The AudioContext is created inside the user's click (never autoplays).
+ *  - Phones never run the procedural synth: MobilePlayer plays the pre-rendered
+ *    files as one-shots at chapter changes.
  *  - The synth code is lazy-loaded on first enable.
  *  - Engine rpm follows scroll velocity; voices follow the 3D chapters.
  *  - Fully STOPS (AudioContext suspended, no audio thread work) when muted, while
@@ -16,7 +18,8 @@ import { fx, sceneState, subscribe as subscribeScene } from '../scene/store'
 import { INTRO } from '../scene/timeline'
 import type { AudioEngine, Drive } from './AudioEngine'
 import type { FilePlayer } from './FilePlayer'
-import { ENGINE, FADE, SOUND_DEFS, SPARKLE_BELL_AT, STORAGE_KEY, WHOOSH_AT, type SoundName } from './sounds.config'
+import type { MobilePlayer } from './MobilePlayer'
+import { ENGINE, FADE, MOBILE_CHAPTER_SOUNDS, SOUND_DEFS, SPARKLE_BELL_AT, STORAGE_KEY, WHOOSH_AT, type SoundName } from './sounds.config'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -36,6 +39,7 @@ const state = {
 let ctx: AudioContext | null = null
 let eng: AudioEngine | null = null
 let files: FilePlayer | null = null
+let mob: MobilePlayer | null = null
 let loading: Promise<void> | null = null
 
 // ── persistence ─────────────────────────────────────────────────────────────
@@ -75,7 +79,11 @@ function unlock() {
 function load() {
   if (loading) return loading
   loading = (async () => {
-    if (ctx) {
+    if (ctx && sceneState.mobile) {
+      const { MobilePlayer } = await import('./MobilePlayer')
+      mob = new MobilePlayer(ctx)
+      mob.start()
+    } else if (ctx) {
       const { AudioEngine } = await import('./AudioEngine')
       eng = new AudioEngine(ctx)
       eng.start()
@@ -92,6 +100,7 @@ function load() {
 
 function setMaster(on: boolean, seconds = FADE.master) {
   if (eng) eng.setMaster(on ? 1 : 0, seconds)
+  if (mob) mob.setMaster(on ? 1 : 0, seconds)
   if (files) files.setMaster(on ? 1 : 0)
 }
 
@@ -140,6 +149,7 @@ function play(name: SoundName, o: { volume?: number; speed?: number } = {}) {
   if (!state.enabled || !state.loaded || state.hidden) return
   if (sceneState.paused && performance.now() >= wakeUntil) wake(name === 'engineStart' ? 3500 : 1500)
   if (eng) eng.play(name, o)
+  else if (mob) mob.play(name, o)
   else files?.play(name, o)
 }
 
@@ -238,6 +248,7 @@ function tick(_time: number, deltaMs: number) {
   speed += (target - speed) * (1 - Math.exp(-dt * 8))
   if (!state.enabled || !state.loaded) return
   const d = drive()
+  if (mob) return // phones: one-shots only, nothing continuous
   if (eng && ctx) {
     if (ctx.state === 'running') eng.update(ctx.currentTime, dt, d)
   } else files?.update(d)
@@ -259,7 +270,19 @@ function cooled(key: string, ms: number) {
   lastFired.set(key, now)
   return true
 }
+let lastChapter = 0
 function cues(t: number) {
+  if (mob) {
+    // phones: one sound per chapter, when scrolling down into it
+    const ch = Math.round(t)
+    if (ch > lastChapter) {
+      const name = MOBILE_CHAPTER_SOUNDS[ch]
+      if (name && cooled('ch' + ch, 1500)) play(name)
+    }
+    lastChapter = ch
+    lastT = t
+    return
+  }
   if (t > lastT) {
     for (const [name, def] of Object.entries(SOUND_DEFS) as [SoundName, { cue?: number }][]) {
       if (def.cue !== undefined && lastT < def.cue && t >= def.cue && cooled(name, 1500)) play(name)
@@ -281,33 +304,20 @@ export function initSound() {
   if (wired) return
   wired = true
 
-  const pref = readPref()
-  // ON by default, no button: try to start immediately. Browsers that block autoplay
-  // keep the AudioContext suspended; then it starts on the first click / tap / key.
-  // prefers-reduced-motion: stays muted until the user turns it on.
-  if (pref !== 'off' && (pref === 'on' || !sceneState.reducedMotion)) {
+  // OFF by default. A visitor who turned it on before gets it back on their
+  // first tap / click / key (browsers only allow audio after a gesture).
+  if (readPref() === 'on') {
     state.enabled = true
-    const events = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const
-    let begun = false
-    const begin = () => {
-      if (begun) return
-      begun = true
-      events.forEach((e) => window.removeEventListener(e, onGesture, true))
-      if (state.enabled) start(true)
-    }
-    const onGesture = () => {
+    const events = ['pointerdown', 'touchend', 'keydown'] as const
+    const onGesture = (e: Event) => {
+      events.forEach((n) => window.removeEventListener(n, onGesture, true))
+      // the toggle itself handles its own click
+      if ((e.target as Element | null)?.closest?.('[data-sound-toggle]')) return
+      if (!state.enabled) return
       unlock()
-      if (ctx?.state === 'running') begin()
-      else ctx?.resume().then(begin, () => {})
-      if (!ctx) begin() // no Web Audio: file fallback
+      start(true)
     }
-    events.forEach((e) => window.addEventListener(e, onGesture, true))
-    // autoplay attempt
-    unlock()
-    if (ctx) {
-      ctx.resume().then(() => ctx?.state === 'running' && begin(), () => {})
-      setTimeout(() => ctx?.state === 'running' && begin(), 400)
-    }
+    events.forEach((n) => window.addEventListener(n, onGesture, true))
   }
 
   ScrollTrigger.create({
@@ -316,7 +326,10 @@ export function initSound() {
     onUpdate: (self) => {
       velocity = self.getVelocity()
       if (state.enabled && state.loaded) cues(sceneState.tTarget)
-      else lastT = sceneState.tTarget
+      else {
+        lastT = sceneState.tTarget
+        lastChapter = Math.round(lastT)
+      }
     },
   })
   gsap.ticker.add(tick)
