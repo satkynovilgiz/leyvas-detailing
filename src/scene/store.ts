@@ -90,3 +90,21 @@ export function setPosterOnly(reason: string) {
   console.info(`[scene] poster only: ${reason}`)
   emit()
 }
+
+// ── page scrim ─────────────────────────────────────────────────────────────
+// The scrim <div> over the scene is written directly (one element, opacity only)
+// instead of through a CSS variable on <html>, which restyled the whole document
+// every frame.
+let scrimEl: HTMLElement | null = null
+let scrimValue = -1
+export function registerScrim(el: HTMLElement | null) {
+  scrimEl = el
+  scrimValue = -1
+  if (el) setScrim(fx.scrim)
+}
+/** Only touches the DOM when the value moved by more than 0.005. */
+export function setScrim(v: number) {
+  if (!scrimEl || Math.abs(v - scrimValue) <= 0.005) return
+  scrimValue = v
+  scrimEl.style.opacity = v.toFixed(3)
+}
