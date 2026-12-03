@@ -5,8 +5,8 @@
  * when Web Audio is unavailable. Re-export them from /sound-test after tweaks.
  */
 
-// v2: sound now defaults to on, so earlier saved choices are reset
-export const STORAGE_KEY = 'leyvas-sound-v2'
+// v3: sound is OFF by default again (toggle in the nav), so earlier saved choices are reset
+export const STORAGE_KEY = 'leyvas-sound-v3'
 
 export type Bus = 'engine' | 'sfx' | 'ui' | 'ambient'
 
@@ -109,6 +109,20 @@ export const SOUNDS = {
 
 export type SoundName = keyof typeof SOUNDS
 export const SOUND_DEFS = SOUNDS as Record<SoundName, Def>
+
+/**
+ * Phones (file sounds only, no live engine): one-shot played when scrolling down
+ * into each chapter (t rounded). Index = chapter.
+ */
+export const MOBILE_CHAPTER_SOUNDS: (SoundName | null)[] = [
+  null, // 0 hero
+  'pressureWash', // 1 wash
+  'shineSparkle', // 2 shine
+  'wheelGlint', // 3 wheels
+  'doorClose', // 4 interior
+  'engineRev', // 5 finale / packages
+  'bassHit', // 6 booking
+]
 
 /** Camera-move whooshes: chapter times crossed while scrolling (either way). */
 export const WHOOSH_AT = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]
