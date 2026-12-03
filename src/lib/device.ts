@@ -36,3 +36,10 @@ export const isLowEndDevice = () => {
 
 /** ?lite=1 → poster only, no WebGL. */
 export const isLiteMode = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('lite') === '1'
+
+/** deviceMemory <= 4 GB (Chromium only; unknown elsewhere → false). */
+export const isLowMemoryDevice = () => {
+  if (typeof navigator === 'undefined') return false
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+  return mem !== undefined && mem <= 4
+}
