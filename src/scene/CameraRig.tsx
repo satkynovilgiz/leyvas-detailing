@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import gsap from 'gsap'
 import { CAMERA_KEYS, FX_KEYS, PARALLAX, SCROLL_DAMPING, type FxName } from './timeline'
-import { fx, sceneState } from './store'
+import { fx, sceneState, setScrim } from './store'
 
 type Proxy = Record<string, number>
 
@@ -100,11 +100,8 @@ export function CameraRig() {
     camera.setViewOffset(size.width, size.height, -sx * size.width, sy * size.height, size.width, size.height)
     camera.updateProjectionMatrix()
 
-    // scrim behind the HTML (CSS var on <html>)
-    const s = fx.scrim.toFixed(3)
-    if (document.documentElement.style.getPropertyValue('--scene-scrim') !== s) {
-      document.documentElement.style.setProperty('--scene-scrim', s)
-    }
+    // scrim behind the HTML: one element's opacity, only when it changes
+    setScrim(fx.scrim)
   }, -1)
 
   return null

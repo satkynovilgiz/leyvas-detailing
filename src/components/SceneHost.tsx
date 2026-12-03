@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
-import { sceneState, subscribe } from '../scene/store'
+import { registerScrim, sceneState, subscribe } from '../scene/store'
 import { MODEL_PATH, MODEL_PATH_MOBILE } from '../scene/modelConfig'
 import { supportsWebGL } from '../lib/device'
 
@@ -86,7 +86,7 @@ export function SceneHost({ enabled }: { enabled: boolean }) {
         </div>
       )}
       {/* legibility scrim driven by the scroll timeline */}
-      <div className="absolute inset-0 bg-bg" style={{ opacity: 'var(--scene-scrim)' }} />
+      <div ref={registerScrim} className="absolute inset-0 bg-bg" style={{ opacity: 0 }} />
       {/* bottom fade so text over the scene always has contrast */}
       <div className="absolute inset-0 bg-[linear-gradient(to_top,rgb(11_11_12/0.8),transparent_45%)]" />
     </div>
