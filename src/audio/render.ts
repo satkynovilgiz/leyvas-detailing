@@ -2,7 +2,7 @@
 // export the fallback files in /public/audio (encoded to .webm + .mp3 by the
 // dev server, see vite.config.ts).
 
-import { INTRO } from '../scene/timeline'
+import { INTRO } from './sounds.config'
 import { AudioEngine, SILENT, type Drive } from './AudioEngine'
 import { SOUND_DEFS, type SoundName } from './sounds.config'
 

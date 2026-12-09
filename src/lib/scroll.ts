@@ -1,26 +1,28 @@
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
-import { CHAPTER_ANCHORS } from '../scene/timeline'
-import { sceneState } from '../scene/store'
+import { CHAPTER_ANCHORS, page } from '../state/page'
 
 gsap.registerPlugin(ScrollTrigger)
 
 let lenis: Lenis | null = null
 
-export function initSmoothScroll(reduced: boolean) {
-  if (!reduced) {
-    lenis = new Lenis({ lerp: 0.085, smoothWheel: true, wheelMultiplier: 0.9 })
+/** Lenis smooth scrolling (desktop only: pass false on touch devices). */
+export function initSmoothScroll(smooth: boolean) {
+  const raf = (time: number) => lenis?.raf(time * 1000)
+  if (smooth) {
+    lenis = new Lenis({ lerp: 0.1, smoothWheel: true, wheelMultiplier: 0.9 })
     lenis.on('scroll', ScrollTrigger.update)
-    gsap.ticker.add((time) => lenis?.raf(time * 1000))
+    gsap.ticker.add(raf)
     gsap.ticker.lagSmoothing(0)
-    if (!location.hash) lenis.scrollTo(0, { immediate: true, force: true })
     if (import.meta.env.DEV) (window as unknown as { __lenis: Lenis }).__lenis = lenis
   }
-  initChapters()
+  const offChapters = initChapters()
   return () => {
+    gsap.ticker.remove(raf)
     lenis?.destroy()
     lenis = null
+    offChapters()
   }
 }
 
@@ -29,14 +31,14 @@ export function scrollToTarget(target: string | HTMLElement, offset = 0) {
   const el = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target
   if (!el) return
   if (lenis) {
-    lenis.scrollTo(el, { offset, duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4) })
+    lenis.scrollTo(el, { offset, duration: 1.4, easing: (t) => 1 - Math.pow(1 - t, 4) })
   } else {
     const y = el.getBoundingClientRect().top + window.scrollY + offset
-    window.scrollTo({ top: y, behavior: sceneState.reducedMotion ? 'auto' : 'smooth' })
+    window.scrollTo({ top: y, behavior: page.reducedMotion ? 'auto' : 'smooth' })
   }
 }
 
-// ── scroll → chapter time t ───────────────────────────────────────────────
+// ── scroll → chapter time t (drives the sound cues) ───────────────────────
 let anchors: number[] = []
 
 function measure() {
@@ -45,16 +47,10 @@ function measure() {
     if (i === 0) return 0
     const el = document.querySelector<HTMLElement>(sel)
     if (!el) return Number.NaN
-    const r = el.getBoundingClientRect()
-    const top = r.top + window.scrollY
-    // service chapters land when their centre is centred (middle of the sticky card);
-    // page sections (#packages, #book) land as soon as their top reaches the top area
-    const h = el.dataset.chapter ? r.height : Math.min(r.height, vh * 0.8)
-    return Math.max(0, top + h / 2 - vh / 2)
+    const top = el.getBoundingClientRect().top + window.scrollY
+    return Math.max(0, top - vh * 0.4)
   })
 }
-
-if (import.meta.env.DEV) (window as unknown as { __anchors: () => number[] }).__anchors = () => anchors
 
 function update() {
   const y = window.scrollY
@@ -70,15 +66,19 @@ function update() {
     if (y >= a) t = i + (y - a) / Math.max(1, b - a)
     break
   }
-  sceneState.tTarget = t
+  page.t = t
 }
 
 function initChapters() {
-  ScrollTrigger.addEventListener('refresh', () => {
+  const onRefresh = () => {
     measure()
     update()
-  })
-  ScrollTrigger.create({ start: 0, end: 'max', onUpdate: update })
-  measure()
-  update()
+  }
+  ScrollTrigger.addEventListener('refresh', onRefresh)
+  const st = ScrollTrigger.create({ start: 0, end: 'max', onUpdate: update })
+  onRefresh()
+  return () => {
+    ScrollTrigger.removeEventListener('refresh', onRefresh)
+    st.kill()
+  }
 }

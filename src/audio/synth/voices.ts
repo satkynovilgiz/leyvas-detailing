@@ -2,7 +2,7 @@
 // One-shots:   (ctx, out, t, opts) => duration in seconds
 // Continuous:  classes with start(t) and update(t, dt, params)
 
-import { INTRO } from '../../scene/timeline'
+import { INTRO } from '../sounds.config'
 import { clamp, filter, fm, gain, noiseSrc, osc, panner, perc, rand, startNoise, type Ctx } from './core'
 
 export type ShotOpts = { speed?: number; pitch?: number; duration?: number }

@@ -39,7 +39,7 @@ export function BeforeAfter({ before, after, caption, wide }: { before: Photo; a
     <figure className="m-0">
       <div
         ref={box}
-        className={`relative touch-pan-y ${before.width ? '' : wide ? 'aspect-[16/10] lg:aspect-[21/9]' : 'aspect-[16/10]'} overflow-hidden rounded-[16px] border border-line select-none`}
+        className={`relative touch-pan-y ${before.width ? '' : wide ? 'aspect-[16/10] lg:aspect-[21/9]' : 'aspect-[16/10]'} overflow-hidden rounded-[12px] select-none`}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -58,9 +58,9 @@ export function BeforeAfter({ before, after, caption, wide }: { before: Photo; a
           decoding="async"
           draggable={false}
         />
-        <span className="pointer-events-none absolute top-4 left-4 rounded-[6px] bg-black/60 px-2 py-1 text-[0.8125rem]">Before</span>
-        <span className="pointer-events-none absolute top-4 right-4 rounded-[6px] bg-black/60 px-2 py-1 text-[0.8125rem]">After</span>
-        <div className="pointer-events-none absolute inset-y-0 w-px bg-white/90" style={{ left: `${pos}%` }} />
+        <span className="kicker pointer-events-none absolute top-4 left-4 rounded-full bg-night/75 px-3 py-1.5 text-fg">Before</span>
+        <span className="kicker pointer-events-none absolute top-4 right-4 rounded-full bg-night/75 px-3 py-1.5 text-fg">After</span>
+        <div className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-gradient-to-b from-pink to-orange shadow-[0_0_12px_rgb(255_42_109/0.8)]" style={{ left: `${pos}%` }} />
         <div
           role="slider"
           tabIndex={0}
@@ -70,7 +70,7 @@ export function BeforeAfter({ before, after, caption, wide }: { before: Photo; a
           aria-valuenow={Math.round(pos)}
           aria-valuetext={`${Math.round(pos)}% before`}
           onKeyDown={key}
-          className="absolute top-1/2 grid h-12 w-12 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize place-items-center rounded-full border border-white/30 bg-black/60"
+          className="absolute top-1/2 grid h-12 w-12 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize place-items-center rounded-full border-2 border-pink bg-night/85 shadow-[0_0_18px_rgb(255_42_109/0.6)]"
           style={{ left: `${pos}%` }}
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
@@ -78,7 +78,7 @@ export function BeforeAfter({ before, after, caption, wide }: { before: Photo; a
           </svg>
         </div>
       </div>
-      {caption && <figcaption className="mt-3 text-sm text-faint">{caption}</figcaption>}
+      {caption && <figcaption className="px-1 pt-3 pb-1 text-sm text-faint">{caption}</figcaption>}
     </figure>
   )
 }

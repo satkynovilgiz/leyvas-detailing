@@ -6,20 +6,19 @@
  *  - Phones never run the procedural synth: MobilePlayer plays the pre-rendered
  *    files as one-shots at chapter changes.
  *  - The synth code is lazy-loaded on first enable.
- *  - Engine rpm follows scroll velocity; voices follow the 3D chapters.
- *  - Fully STOPS (AudioContext suspended, no audio thread work) when muted, while
- *    the tab is hidden, and while the 3D scene is paused. One-shots (form submit,
- *    clicks) briefly wake it while the scene is paused.
+ *  - Engine rpm follows scroll velocity; wash / polish voices follow the page
+ *    chapters (src/state/page.ts).
+ *  - Fully STOPS (AudioContext suspended, no audio thread work) when muted and
+ *    while the tab is hidden.
  *  - Falls back to pre-rendered files when Web Audio is missing.
  */
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { fx, sceneState, subscribe as subscribeScene } from '../scene/store'
-import { INTRO } from '../scene/timeline'
+import { page, subscribe as subscribePage } from '../state/page'
 import type { AudioEngine, Drive } from './AudioEngine'
 import type { FilePlayer } from './FilePlayer'
 import type { MobilePlayer } from './MobilePlayer'
-import { ENGINE, FADE, MOBILE_CHAPTER_SOUNDS, SOUND_DEFS, SPARKLE_BELL_AT, STORAGE_KEY, WHOOSH_AT, type SoundName } from './sounds.config'
+import { ENGINE, FADE, MOBILE_CHAPTER_SOUNDS, SOUND_DEFS, STORAGE_KEY, VOICE_AT, WHOOSH_AT, type SoundName } from './sounds.config'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -33,7 +32,6 @@ const state = {
   loaded: false,
   hidden: false,
   revealPlayed: false,
-  arrivalPlayed: false,
 }
 
 let ctx: AudioContext | null = null
@@ -79,7 +77,7 @@ function unlock() {
 function load() {
   if (loading) return loading
   loading = (async () => {
-    if (ctx && sceneState.mobile) {
+    if (ctx && page.mobile) {
       const { MobilePlayer } = await import('./MobilePlayer')
       mob = new MobilePlayer(ctx)
       mob.start()
@@ -105,16 +103,15 @@ function setMaster(on: boolean, seconds = FADE.master) {
 }
 
 // ── run / sleep ─────────────────────────────────────────────────────────────
-/** Continuous sound only runs while enabled, visible and the scene is live. */
-const shouldRun = () => state.enabled && !state.hidden && !sceneState.paused
+/** Continuous sound only runs while enabled and visible. */
+const shouldRun = () => state.enabled && !state.hidden
 let sleepTimer = 0
-let wakeUntil = 0
 
 /** Bring the audio graph in line with shouldRun(): fade + suspend, or resume + fade in. */
 function sync(fade = 0.4) {
   if (!state.loaded) return
   clearTimeout(sleepTimer)
-  if (shouldRun() || performance.now() < wakeUntil) {
+  if (shouldRun()) {
     if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {})
     setMaster(true, 0.6)
     return
@@ -122,32 +119,20 @@ function sync(fade = 0.4) {
   setMaster(false, fade)
   // after the fade: suspend the context → every voice stops, no CPU used
   sleepTimer = window.setTimeout(() => {
-    if (!shouldRun() && performance.now() >= wakeUntil) ctx?.suspend().catch(() => {})
+    if (!shouldRun()) ctx?.suspend().catch(() => {})
   }, fade * 1000 + 80)
-}
-
-/** Let a one-shot be heard while continuous sound is asleep (scene paused). */
-function wake(ms: number) {
-  wakeUntil = Math.max(wakeUntil, performance.now() + ms)
-  if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {})
-  setMaster(true, 0.05)
-  clearTimeout(sleepTimer)
-  sleepTimer = window.setTimeout(() => sync(0.3), ms)
 }
 
 async function start(withStartup: boolean) {
   await load()
   if (!state.enabled) return
-  if (sceneState.paused && !state.hidden) wake(withStartup ? 3500 : 1500)
-  else sync()
+  sync()
   if (withStartup) play('engineStart')
   maybeReveal()
-  maybeArrival()
 }
 
 function play(name: SoundName, o: { volume?: number; speed?: number } = {}) {
   if (!state.enabled || !state.loaded || state.hidden) return
-  if (sceneState.paused && performance.now() >= wakeUntil) wake(name === 'engineStart' ? 3500 : 1500)
   if (eng) eng.play(name, o)
   else if (mob) mob.play(name, o)
   else files?.play(name, o)
@@ -185,22 +170,17 @@ export const sound = {
   play,
 }
 
-// ── scene-driven moments ────────────────────────────────────────────────────
+// ── page moments ────────────────────────────────────────────────────────────
 function maybeReveal() {
-  if (state.revealPlayed || !state.enabled || !state.loaded || !sceneState.revealed) return
+  if (state.revealPlayed || !state.enabled || !state.loaded || !page.revealed) return
   state.revealPlayed = true
   play('bassHit')
 }
 
-function maybeArrival() {
-  if (state.arrivalPlayed || !state.enabled || !state.loaded || !sceneState.revealed) return
-  state.arrivalPlayed = true
-  // only while the car is actually still driving in
-  if (sceneState.reducedMotion || fx.carX > -0.5) return
-  const t0 = performance.now()
-  const at = (sec: number, fn: () => void) => setTimeout(fn, Math.max(0, sec * 1000 - (performance.now() - t0)))
-  at(INTRO.headlightsDelay, () => play('headlightsOn'))
-  at(INTRO.driveDelay, () => play('driveIn'))
+/** 0..1 bump: 1 at `center`, 0 beyond `half` either side (smooth). */
+function bump(t: number, [center, half]: readonly [number, number]) {
+  const x = Math.min(1, Math.abs(t - center) / half)
+  return 0.5 + 0.5 * Math.cos(Math.PI * x)
 }
 
 // ── per-frame drive ─────────────────────────────────────────────────────────
@@ -221,26 +201,26 @@ function chapterLevel(t: number) {
 }
 
 function drive(): Drive {
-  const reduced = sceneState.reducedMotion
-  const s = reduced ? 0 : speed
-  // engine fades in as the car arrives (the drive-in voice covers the approach)
-  const arrive = reduced ? 1 : Math.pow(Math.max(0, 1 + fx.carX / Math.abs(INTRO.startX)), 4)
+  const s = page.reducedMotion ? 0 : speed
+  const t = page.t
+  const wash = bump(t, VOICE_AT.wash)
+  const polish = bump(t, VOICE_AT.polish)
   return {
     rpm: ENGINE.idleRpm + (ENGINE.maxRpm - ENGINE.idleRpm) * Math.pow(s, 0.85),
-    engineLevel: sceneState.revealed ? chapterLevel(sceneState.t) * arrive * sceneState.engineGain : 0,
-    pan: sceneState.enginePan,
-    muffle: fx.cabin,
-    wash: fx.water,
+    engineLevel: page.revealed ? chapterLevel(t) : 0,
+    pan: 0,
+    // the engine sounds muffled from inside the cabin
+    muffle: bump(t, VOICE_AT.cabin),
+    wash,
     washSpeed: s,
-    foam: Math.max(fx.foam * 0.8, fx.wet * (1 - fx.sweep) * 0.5),
-    polish: fx.band,
-    shimmer: fx.band,
-    sweep: fx.sweep,
+    foam: wash * 0.6,
+    polish,
+    shimmer: polish,
+    sweep: 0,
     ambient: 1,
   }
 }
 
-let prevSweep = 0
 function tick(_time: number, deltaMs: number) {
   const dt = Math.min(deltaMs / 1000, 0.1)
   velocity *= Math.exp(-dt * 6)
@@ -252,13 +232,6 @@ function tick(_time: number, deltaMs: number) {
   if (eng && ctx) {
     if (ctx.state === 'running') eng.update(ctx.currentTime, dt, d)
   } else files?.update(d)
-
-  // the bell lands where the light bar finishes its pass
-  if (prevSweep < SPARKLE_BELL_AT && fx.sweep >= SPARKLE_BELL_AT && sceneState.tTarget > sceneState.t - 0.05) {
-    if (eng && !state.hidden) eng.sparkleBell()
-    else if (files) play('shineSparkle')
-  }
-  prevSweep = fx.sweep
 }
 
 // ── scroll cues ─────────────────────────────────────────────────────────────
@@ -288,7 +261,7 @@ function cues(t: number) {
       if (def.cue !== undefined && lastT < def.cue && t >= def.cue && cooled(name, 1500)) play(name)
     }
   }
-  if (!sceneState.reducedMotion && speed > 0.12) {
+  if (!page.reducedMotion && speed > 0.12) {
     for (const w of WHOOSH_AT) {
       if ((lastT < w && t >= w) || (lastT > w && t <= w)) {
         if (cooled('whoosh', 600)) play('whoosh', { speed, volume: 0.4 + 0.6 * speed })
@@ -325,24 +298,16 @@ export function initSound() {
     end: 'max',
     onUpdate: (self) => {
       velocity = self.getVelocity()
-      if (state.enabled && state.loaded) cues(sceneState.tTarget)
+      if (state.enabled && state.loaded) cues(page.t)
       else {
-        lastT = sceneState.tTarget
+        lastT = page.t
         lastChapter = Math.round(lastT)
       }
     },
   })
   gsap.ticker.add(tick)
 
-  let wasPaused = sceneState.paused
-  subscribeScene(() => {
-    maybeReveal()
-    maybeArrival()
-    if (sceneState.paused !== wasPaused) {
-      wasPaused = sceneState.paused
-      sync(0.5)
-    }
-  })
+  subscribePage(() => maybeReveal())
 
   document.addEventListener('visibilitychange', () => {
     state.hidden = document.hidden
