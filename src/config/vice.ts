@@ -119,8 +119,7 @@ export const PANELS: {
     title: 'The interior',
     body: 'The inside gets the same attention as the outside: vacuumed, wiped down and detailed, so the cabin you sit in every day feels fresh.',
     points: ['Vacuum', 'Detailed interior clean', 'Extraction', 'Odor removal', 'UV protectant'],
-    // the steering wheel is on the left of the art, so the text goes right
-    side: 'right',
+    side: 'left',
     imageAlt: 'Painted view from inside a leather sports car cabin with pink ambient light, looking out at the San Francisco skyline at sunset',
     // interior.png is square: windshield view on top, dash at ~50%, console below.
     // Desktop keeps the skyline + dash; phones keep the centre, text at the bottom.
@@ -136,9 +135,9 @@ export const PANELS: {
 // one matching set: the same supercar under a street lamp, lit in each tier's metal.
 // 45% keeps the whole car plus the light beam in the 16:10 card frame.
 export const PACKAGE_ART: Record<'bronze' | 'gold' | 'platinum', { alt: string; position: string }> = {
-  bronze: { alt: 'Painted bronze supercar under a warm street lamp at night', position: '50% 45%' },
-  gold: { alt: 'Painted gold supercar under a street lamp against a purple night sky', position: '50% 45%' },
-  platinum: { alt: 'Painted silver supercar under a cool white street lamp at night', position: '50% 45%' },
+  bronze: { alt: 'Painted bronze supercar under a warm street lamp at night', position: '50% 30%' },
+  gold: { alt: 'Painted gold supercar under a street lamp against a purple night sky', position: '50% 30%' },
+  platinum: { alt: 'Painted silver supercar under a cool white street lamp at night', position: '50% 30%' },
 }
 
 /** Rotating tips on the loading screen. Facts only. */

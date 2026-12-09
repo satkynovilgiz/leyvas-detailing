@@ -47,12 +47,21 @@ async function responsive(input, name, widths) {
     await base.clone().avif({ quality: 52, effort: 6 }).toFile(join(OUT, `${name}-${w}.avif`))
     await base.clone().webp({ quality: 78, effort: 6 }).toFile(join(OUT, `${name}-${w}.webp`))
   }
+  // pre-blurred, darkened backdrop (~2 KB): stands in for a live CSS blur filter
+  await sharp(input)
+    .resize({ width: 64 })
+    .blur(2.5)
+    .modulate({ brightness: 0.55, saturation: 1.25 })
+    .webp({ quality: 60 })
+    .toFile(join(OUT, `${name}-blur.webp`))
   const set = (ext) => ws.map((w) => `/img/${name}-${w}.${ext} ${w}w`).join(', ')
   return {
     avif: set('avif'),
     webp: set('webp'),
     /** smallest file: loading screen, low-res fallback */
     small: `/img/${name}-${ws[0]}.webp`,
+    /** tiny pre-blurred, darkened copy for full-screen backdrops */
+    blur: `/img/${name}-blur.webp`,
     src: `/img/${name}-${ws[Math.min(1, ws.length - 1)]}.webp`,
     width: ws.at(-1),
     height: Math.round((meta.height / meta.width) * ws.at(-1)),

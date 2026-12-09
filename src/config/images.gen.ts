@@ -4,6 +4,7 @@ export const IMAGES = {
     "avif": "/img/hero-480.avif 480w, /img/hero-828.avif 828w, /img/hero-1122.avif 1122w",
     "webp": "/img/hero-480.webp 480w, /img/hero-828.webp 828w, /img/hero-1122.webp 1122w",
     "small": "/img/hero-480.webp",
+    "blur": "/img/hero-blur.webp",
     "src": "/img/hero-828.webp",
     "width": 1122,
     "height": 1402
@@ -13,6 +14,7 @@ export const IMAGES = {
     "avif": "/img/foam-480.avif 480w, /img/foam-828.avif 828w, /img/foam-1122.avif 1122w",
     "webp": "/img/foam-480.webp 480w, /img/foam-828.webp 828w, /img/foam-1122.webp 1122w",
     "small": "/img/foam-480.webp",
+    "blur": "/img/foam-blur.webp",
     "src": "/img/foam-828.webp",
     "width": 1122,
     "height": 1402
@@ -21,6 +23,7 @@ export const IMAGES = {
     "avif": "/img/wheels-480.avif 480w, /img/wheels-828.avif 828w, /img/wheels-1254.avif 1254w",
     "webp": "/img/wheels-480.webp 480w, /img/wheels-828.webp 828w, /img/wheels-1254.webp 1254w",
     "small": "/img/wheels-480.webp",
+    "blur": "/img/wheels-blur.webp",
     "src": "/img/wheels-828.webp",
     "width": 1254,
     "height": 1254
@@ -29,6 +32,7 @@ export const IMAGES = {
     "avif": "/img/hood-480.avif 480w, /img/hood-828.avif 828w, /img/hood-1122.avif 1122w",
     "webp": "/img/hood-480.webp 480w, /img/hood-828.webp 828w, /img/hood-1122.webp 1122w",
     "small": "/img/hood-480.webp",
+    "blur": "/img/hood-blur.webp",
     "src": "/img/hood-828.webp",
     "width": 1122,
     "height": 1402
@@ -37,6 +41,7 @@ export const IMAGES = {
     "avif": "/img/polish-480.avif 480w, /img/polish-828.avif 828w, /img/polish-1122.avif 1122w",
     "webp": "/img/polish-480.webp 480w, /img/polish-828.webp 828w, /img/polish-1122.webp 1122w",
     "small": "/img/polish-480.webp",
+    "blur": "/img/polish-blur.webp",
     "src": "/img/polish-828.webp",
     "width": 1122,
     "height": 1402
@@ -45,6 +50,7 @@ export const IMAGES = {
     "avif": "/img/interior-480.avif 480w, /img/interior-828.avif 828w, /img/interior-1254.avif 1254w",
     "webp": "/img/interior-480.webp 480w, /img/interior-828.webp 828w, /img/interior-1254.webp 1254w",
     "small": "/img/interior-480.webp",
+    "blur": "/img/interior-blur.webp",
     "src": "/img/interior-828.webp",
     "width": 1254,
     "height": 1254
@@ -53,6 +59,7 @@ export const IMAGES = {
     "avif": "/img/booking-640.avif 640w, /img/booking-1280.avif 1280w, /img/booking-1672.avif 1672w",
     "webp": "/img/booking-640.webp 640w, /img/booking-1280.webp 1280w, /img/booking-1672.webp 1672w",
     "small": "/img/booking-640.webp",
+    "blur": "/img/booking-blur.webp",
     "src": "/img/booking-1280.webp",
     "width": 1672,
     "height": 941
@@ -62,6 +69,7 @@ export const IMAGES = {
       "avif": "/img/package-bronze-480.avif 480w, /img/package-bronze-828.avif 828w",
       "webp": "/img/package-bronze-480.webp 480w, /img/package-bronze-828.webp 828w",
       "small": "/img/package-bronze-480.webp",
+      "blur": "/img/package-bronze-blur.webp",
       "src": "/img/package-bronze-828.webp",
       "width": 828,
       "height": 828
@@ -70,6 +78,7 @@ export const IMAGES = {
       "avif": "/img/package-gold-480.avif 480w, /img/package-gold-828.avif 828w",
       "webp": "/img/package-gold-480.webp 480w, /img/package-gold-828.webp 828w",
       "small": "/img/package-gold-480.webp",
+      "blur": "/img/package-gold-blur.webp",
       "src": "/img/package-gold-828.webp",
       "width": 828,
       "height": 828
@@ -78,6 +87,7 @@ export const IMAGES = {
       "avif": "/img/package-platinum-480.avif 480w, /img/package-platinum-828.avif 828w",
       "webp": "/img/package-platinum-480.webp 480w, /img/package-platinum-828.webp 828w",
       "small": "/img/package-platinum-480.webp",
+      "blur": "/img/package-platinum-blur.webp",
       "src": "/img/package-platinum-828.webp",
       "width": 828,
       "height": 828

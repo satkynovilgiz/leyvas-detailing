@@ -78,12 +78,13 @@ export function Loader() {
   if (gone) return null
   return (
     <div ref={root} className="fixed inset-0 z-[90] overflow-hidden bg-night" role="status" aria-label="Loading">
+      {/* the whole poster (never cropped) over its pre-blurred, darkened copy */}
+      <img src={IMAGES.hero.blur} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover" />
       <img
         src={IMAGES.hero.small}
         alt=""
         aria-hidden="true"
-        className="absolute inset-0 h-full w-full object-cover opacity-60"
-        style={{ objectPosition: '57% 40%' }}
+        className="absolute inset-0 h-full w-full object-contain opacity-70 [mask-image:radial-gradient(ellipse_60%_70%_at_50%_45%,#000_60%,transparent_100%)]"
         fetchPriority="high"
       />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(18_10_26/0.2)_0%,rgb(18_10_26/0.5)_55%,rgb(18_10_26/0.95)_100%)]" />

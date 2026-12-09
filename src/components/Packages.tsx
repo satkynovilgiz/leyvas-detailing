@@ -38,7 +38,7 @@ type Img = { avif: string; webp: string; src: string; width: number; height: num
 function PackageArt({ id }: { id: PackageId }) {
   const img = (IMAGES.packages as Partial<Record<PackageId, Img>>)[id]
   return (
-    <div className="pointer-events-none relative -mx-2 -mt-2 aspect-[16/10] overflow-hidden rounded-[12px] border border-white/[0.08] sm:-mx-4 sm:-mt-4">
+    <div className="pointer-events-none relative -mx-2 -mt-2 aspect-[4/3] overflow-hidden rounded-[12px] border border-white/[0.08] sm:-mx-4 sm:-mt-4">
       {img ? (
         <>
           <Picture
