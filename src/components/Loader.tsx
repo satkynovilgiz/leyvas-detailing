@@ -1,84 +1,109 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
-import { sceneState, setRevealed } from '../scene/store'
+import { IMAGES } from '../config/images.gen'
+import { LOADING_TIPS } from '../config/vice'
+import { page, setRevealed } from '../state/page'
 
 /** Never hold the page longer than this. */
-const MAX_WAIT = 7000
+const MAX_WAIT = 3500
+/** Long enough to read one tip. */
+const MIN_SHOW = 1400
+const SEEN_KEY = 'leyvas-loaded'
+
+/** The hero art the browser will pick (same rules as the hero <picture>). */
+function heroUrl() {
+  const wide = IMAGES.heroWide as { src: string } | null
+  return wide && matchMedia('(orientation: landscape)').matches ? wide.src : IMAGES.hero.src
+}
 
 /**
- * Minimal 0–100 counter + logo. No buttons: sound is off by default and is
- * turned on from the nav toggle (see initSound in src/audio/SoundManager.ts).
+ * Game-style loading screen: the poster art, a spinning badge, rotating tips.
+ * Waits for the fonts and the hero art (capped at MAX_WAIT), then fades out and
+ * starts the hero. Shown once per session; later visits skip straight in.
  */
-export function Loader({ active }: { active: boolean }) {
-  const [gone, setGone] = useState(!active)
-  const [loaded, setLoaded] = useState(false)
+export function Loader() {
+  const [skip] = useState(() => {
+    try {
+      return sessionStorage.getItem(SEEN_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const [gone, setGone] = useState(skip)
+  const [tip, setTip] = useState(() => Math.floor(Math.random() * LOADING_TIPS.length))
   const root = useRef<HTMLDivElement>(null)
-  const count = useRef<HTMLSpanElement>(null)
-  const bar = useRef<HTMLDivElement>(null)
-  const finishing = useRef(false)
 
-  const finish = () => {
-    if (finishing.current) return
-    finishing.current = true
-    gsap
-      .timeline({ onComplete: () => setGone(true) })
-      .to(root.current, { autoAlpha: 0, duration: 0.9, ease: 'power3.inOut' }, 0.1)
-      .add(() => setRevealed(), 0.35)
-  }
-
-  // progress counter
   useEffect(() => {
-    if (!active) {
+    if (skip) {
       setRevealed()
       return
     }
-    const shown = { v: 0 }
-    const paint = () => {
-      const v = Math.round(shown.v)
-      if (count.current) count.current.textContent = String(v).padStart(3, '0')
-      if (bar.current) bar.current.style.transform = `scaleX(${v / 100})`
+    const html = document.documentElement
+    html.style.overflow = 'hidden'
+    const t0 = performance.now()
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      try {
+        sessionStorage.setItem(SEEN_KEY, '1')
+      } catch {
+        /* private mode */
+      }
+      const wait = Math.max(0, MIN_SHOW - (performance.now() - t0))
+      window.setTimeout(() => {
+        html.style.overflow = ''
+        window.scrollTo(0, 0)
+        gsap.to(root.current, {
+          opacity: 0,
+          duration: page.reducedMotion ? 0.3 : 0.8,
+          ease: 'power2.inOut',
+          onStart: () => setRevealed(),
+          onComplete: () => setGone(true),
+        })
+      }, wait)
     }
-    const tick = () => {
-      const target = sceneState.ready ? 100 : Math.min(sceneState.progress, 96)
-      shown.v += (target - shown.v) * (sceneState.ready ? 0.18 : 0.08)
-      if (sceneState.ready && shown.v > 99.5) shown.v = 100
-      paint()
-      if (shown.v === 100) setLoaded(true)
-    }
-    gsap.ticker.add(tick)
-    const cap = window.setTimeout(() => setLoaded(true), MAX_WAIT)
+    const img = new Image()
+    img.src = heroUrl()
+    Promise.all([document.fonts.ready, img.decode().catch(() => {})]).then(finish)
+    const cap = window.setTimeout(finish, MAX_WAIT)
+    const rot = window.setInterval(() => setTip((i) => (i + 1) % LOADING_TIPS.length), 2200)
     return () => {
-      gsap.ticker.remove(tick)
       clearTimeout(cap)
+      clearInterval(rot)
+      html.style.overflow = ''
     }
-  }, [active])
-
-  // leave once loaded
-  useEffect(() => {
-    if (!active || !loaded) return
-    finish()
-  }, [active, loaded])
+  }, [skip])
 
   if (gone) return null
   return (
-    <div
-      ref={root}
-      className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-bg px-6"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Welcome to Leyva's Detailing"
-    >
-      <p className="display text-lg">Leyva's Detailing</p>
-      <div className="mt-8 h-px w-48 overflow-hidden bg-line" aria-hidden="true">
-        <div ref={bar} className="h-full origin-left scale-x-0 bg-accent" />
+    <div ref={root} className="fixed inset-0 z-[90] overflow-hidden bg-night" role="status" aria-label="Loading">
+      <img
+        src={IMAGES.hero.small}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover opacity-60"
+        style={{ objectPosition: '57% 40%' }}
+        fetchPriority="high"
+      />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(18_10_26/0.2)_0%,rgb(18_10_26/0.5)_55%,rgb(18_10_26/0.95)_100%)]" />
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-6 px-5 pb-[max(2rem,6svh)] sm:px-10">
+        <p key={tip} className="kicker max-w-[22rem] text-fg [animation:tip-in_400ms_var(--ease-out)]">
+          {LOADING_TIPS[tip]}
+        </p>
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="kicker hidden text-muted sm:inline">Loading</span>
+          {/* spinning badge */}
+          <span className="relative grid h-12 w-12 place-items-center" aria-hidden="true">
+            <span className="spin absolute inset-0 rounded-full border-2 border-white/10 border-t-pink border-r-orange" />
+            {IMAGES.logo ? (
+              <img src={(IMAGES.logo as { src: string }).src} alt="" className="h-6 w-6 object-contain" />
+            ) : (
+              <span className="font-display text-xl text-gold">L</span>
+            )}
+          </span>
+        </div>
       </div>
-      <span ref={count} className="chapter mt-4" aria-hidden="true">
-        000
-      </span>
-      <span className="sr-only" role="status">
-        {loaded ? 'Ready' : 'Loading the 3D studio'}
-      </span>
-
     </div>
   )
 }

@@ -8,53 +8,48 @@ gsap.registerPlugin(ScrollTrigger, SplitText)
 
 /**
  * Heading whose words rise out of a line mask on scroll.
- * `trigger="manual"` + `play` lets a parent start it (used by the hero).
+ * `wordClass` goes on every word (e.g. "grad-text": a gradient on the parent
+ * would be lost once the words are moved into their own layers).
  */
 export function SplitHeading({
   as: Tag = 'h2',
   children,
   className = '',
-  play,
+  wordClass = '',
   stagger = 0.06,
   id,
 }: {
   as?: ElementType
   children: ReactNode
   className?: string
-  /** if provided, the animation waits for this to become true instead of scroll */
-  play?: boolean
+  wordClass?: string
   stagger?: number
   id?: string
 }) {
   const ref = useRef<HTMLElement>(null)
-  const tl = useRef<gsap.core.Timeline | null>(null)
 
   useEffect(() => {
     const el = ref.current
     if (!el || prefersReducedMotion()) return
     let split: SplitText | null = null
     const ctx = gsap.context(() => {
-      split = SplitText.create(el, { type: 'words,lines', mask: 'lines', linesClass: 'split-line', aria: 'auto' })
-      tl.current = gsap.timeline({
-        paused: play !== undefined,
-        scrollTrigger:
-          play === undefined ? { trigger: el, start: 'top 85%', toggleActions: 'play none none reverse' } : undefined,
+      split = SplitText.create(el, { type: 'words,lines', mask: 'lines', linesClass: 'split-line', wordsClass: wordClass, aria: 'auto' })
+      gsap.from(split.words, {
+        yPercent: 110,
+        duration: 1,
+        stagger,
+        ease: 'expo.out',
+        scrollTrigger: { trigger: el, start: 'top 85%', toggleActions: 'play none none reverse' },
       })
-      tl.current.from(split.words, { yPercent: 110, opacity: 0, rotate: 3, duration: 1.1, stagger, ease: 'expo.out' })
     })
     return () => {
       ctx.revert()
       split?.revert()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stagger])
-
-  useEffect(() => {
-    if (play) tl.current?.play()
-  }, [play])
+  }, [stagger, wordClass])
 
   return (
-    <Tag ref={ref} className={className} id={id}>
+    <Tag ref={ref} className={prefersReducedMotion() ? `${className} ${wordClass}` : className} id={id}>
       {children}
     </Tag>
   )

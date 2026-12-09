@@ -1,29 +1,37 @@
 @import 'tailwindcss';
 
 /*
- * Leyva's Detailing: a dark detailing bay at night.
- * Ink-tinted neutrals, one accent (the studio blue), Unbounded 500 for headlines.
- * The page background stays #0b0b0c so it matches the 3D studio and poster.
+ * Leyva's Detailing: "Bay Area Vice".
+ * Palette sampled from the hero art (images/hero.png): hot pink sky, sunset
+ * orange, plum purple, warm night. Sun yellow only for tiny highlights.
+ * Anton (condensed, uppercase) for headlines, Inter for everything else.
+ * Gold (#C9A86A) is the brand colour of the logo; it marks buttons and the logo only.
  */
 @theme {
-  --color-bg: #0b0b0c;
-  --color-surface: #131418;
-  --color-raised: #1a1c22;
-  --color-accent: #3ba7ff;
-  --color-accent-ink: #06121f;
-  --color-fg: #eef0f5; /* primary text */
-  --color-muted: #a3a9b8; /* secondary text */
-  --color-faint: #7c8497; /* meta, captions, icons */
-  --color-line: rgb(238 240 245 / 0.08);
-  --color-danger: #f2777a;
-  --font-display: 'Unbounded', 'Archivo Black', system-ui, sans-serif;
+  --color-night: #120a1a;
+  --color-bg: #120a1a;
+  --color-surface: #1d1028;
+  --color-raised: #2a1636;
+  --color-sun: #fdd77c;
+  --color-pink: #ff2a6d;
+  --color-orange: #fa741f;
+  --color-purple: #9b2fa0;
+  --color-gold: #c9a86a;
+  --color-gold-hi: #e2c68c;
+  --color-fg: #fff4f0;
+  --color-muted: #d4bfcb;
+  --color-faint: #9c8094;
+  --color-line: rgb(255 244 240 / 0.1);
+  --color-danger: #ff6b8b;
+  --font-display: 'Anton', 'Bebas Neue', Impact, 'Arial Narrow', sans-serif;
   --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
   color-scheme: dark;
+  --sunset: linear-gradient(100deg, #ff2a6d 0%, #fa741f 100%);
+  --sunset-full: linear-gradient(180deg, #ff2a6d 0%, #fa741f 30%, #9b2fa0 65%, #120a1a 100%);
 }
 
 html {
@@ -32,7 +40,6 @@ html {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
 }
 
 html.lenis,
@@ -48,47 +55,76 @@ html.lenis body {
 
 body {
   background: var(--color-bg);
-  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+/* film grain + faint scanlines over everything. Two static fixed layers:
+   painted once, never animated, no blend modes. */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 95;
+}
+body::before {
+  background: repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.16) 0 1px, transparent 1px 3px);
+  opacity: 0.35;
+}
+body::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.07;
 }
 
 ::selection {
-  background: var(--color-accent);
-  color: var(--color-accent-ink);
+  background: var(--color-pink);
+  color: #fff;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-pink);
   outline-offset: 3px;
   border-radius: 6px;
 }
 
 @layer components {
-  /* Raised surface over the 3D scene. Nearly opaque instead of backdrop-filter:
-     blurring a live WebGL canvas re-blurs every frame and stalls iOS Safari. */
-  .panel {
-    background: rgb(19 20 24 / 0.94);
-    border: 1px solid var(--color-line);
-  }
-  .label {
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    font-weight: 500;
-    color: var(--color-muted);
-  }
-  /* signature: mono chapter marks that match the camera chapters */
-  .chapter {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    line-height: 1.25rem;
-    color: var(--color-faint);
-    font-variant-numeric: tabular-nums;
-  }
+  /* big condensed headline */
   .display {
     font-family: var(--font-display);
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    line-height: 1.06;
+    font-weight: 400;
+    text-transform: uppercase;
+    line-height: 0.92;
+    letter-spacing: 0.01em;
   }
+  /* pink → orange fill with a soft glow (drop-shadow works with clipped text,
+     text-shadow would bleed through the transparent fill) */
+  .grad-text {
+    background: var(--sunset);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    filter: drop-shadow(0 0 18px rgb(255 42 109 / 0.35));
+  }
+  /* small wide-tracked label */
+  .kicker {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .label {
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
   .btn {
     position: relative;
     display: inline-flex;
@@ -96,80 +132,184 @@ body {
     justify-content: center;
     gap: 0.5rem;
     min-height: 3rem;
-    padding: 0 1.25rem;
-    border-radius: 10px;
-    font-weight: 500;
-    font-size: 0.9375rem;
+    padding: 0 1.5rem;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 0.875rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     transition:
       background-color 160ms var(--ease-out),
       color 160ms var(--ease-out),
-      border-color 160ms var(--ease-out);
-    will-change: transform;
+      border-color 160ms var(--ease-out),
+      transform 160ms var(--ease-out);
   }
   .btn:active {
-    scale: 0.98;
+    transform: scale(0.97);
   }
-  .btn-primary {
-    background: var(--color-accent);
-    color: var(--color-accent-ink);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
+  .btn-gold {
+    background: var(--color-gold);
+    color: #1a1206;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
   }
-  .btn-primary:hover {
-    background: #5cb6ff;
+  .btn-gold:hover {
+    background: var(--color-gold-hi);
+  }
+  .btn-sunset {
+    background: var(--sunset);
+    color: #fff;
+  }
+  .btn-sunset::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+    border-radius: inherit;
+    background: var(--sunset);
+    filter: blur(16px);
+    opacity: 0;
+    z-index: -1;
+    transition: opacity 220ms var(--ease-out);
+  }
+  .btn-sunset:hover::after {
+    opacity: 0.55;
   }
   .btn-ghost {
-    border: 1px solid rgb(238 240 245 / 0.14);
+    border: 1px solid rgb(246 241 255 / 0.22);
     color: var(--color-fg);
-    background: rgb(238 240 245 / 0.04);
+    background: rgb(18 10 26 / 0.55);
   }
   .btn-ghost:hover {
-    border-color: rgb(238 240 245 / 0.28);
-    background: rgb(238 240 245 / 0.08);
+    border-color: var(--color-pink);
+    color: #fff;
   }
+
+  /* game-menu panel */
+  .menu-panel {
+    background: linear-gradient(180deg, rgb(42 22 54 / 0.96), rgb(21 11 29 / 0.98));
+    border: 1px solid rgb(246 241 255 / 0.1);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.4),
+      0 30px 80px -30px rgb(155 47 160 / 0.45);
+  }
+
   .field {
     width: 100%;
     min-height: 3rem;
     border-radius: 10px;
-    background: rgb(238 240 245 / 0.04);
-    border: 1px solid rgb(238 240 245 / 0.12);
+    background: rgb(18 10 26 / 0.7);
+    border: 1px solid rgb(246 241 255 / 0.14);
     padding: 0.75rem 1rem;
     color: var(--color-fg);
     font-size: 1rem;
-    transition:
-      border-color 160ms var(--ease-out),
-      background-color 160ms var(--ease-out);
+    transition: border-color 140ms var(--ease-out);
   }
   .field::placeholder {
     color: var(--color-faint);
   }
   .field:hover {
-    border-color: rgb(238 240 245 / 0.22);
+    border-color: rgb(246 241 255 / 0.26);
   }
   .field:focus {
     outline: none;
-    border-color: var(--color-accent);
-    background: rgb(238 240 245 / 0.06);
+    border-color: var(--color-pink);
+    box-shadow:
+      0 0 0 3px rgb(255 42 109 / 0.22),
+      0 0 22px rgb(255 42 109 / 0.25);
   }
 }
 
-/* custom cursor (desktop fine pointers only, enabled by JS) */
-html.has-cursor,
-html.has-cursor a,
-html.has-cursor button,
-html.has-cursor [role='slider'] {
-  cursor: none;
-}
-html.has-cursor input,
-html.has-cursor textarea,
-html.has-cursor select {
-  cursor: auto;
-}
-
-/* hero mask for split text lines */
+/* split-heading line mask */
 .split-line {
   overflow: hidden;
-  padding-bottom: 0.08em;
-  margin-bottom: -0.08em;
+  padding-bottom: 0.06em;
+  margin-bottom: -0.06em;
+}
+
+/* ── packages: "select your detail" ───────────────────────────────────── */
+.pkg-card {
+  position: relative;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #241330 0%, #150b1d 100%);
+  border: 1px solid rgb(246 241 255 / 0.1);
+  transition: transform 300ms var(--ease-out);
+}
+/* neon glow on hover, gradient outline when selected: both on pseudo layers,
+   only their opacity changes */
+.pkg-card::before,
+.pkg-card::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 260ms var(--ease-out);
+}
+.pkg-card::before {
+  inset: -1px;
+  box-shadow:
+    0 0 0 1px rgb(255 42 109 / 0.55),
+    0 0 28px rgb(255 42 109 / 0.35),
+    0 0 70px rgb(155 47 160 / 0.3);
+}
+.pkg-card::after {
+  inset: -2px;
+  padding: 2px;
+  background: linear-gradient(140deg, #ff2a6d, #fa741f 45%, #9b2fa0);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+@media (hover: hover) {
+  .pkg-card:hover::before {
+    opacity: 1;
+  }
+}
+.pkg-card[data-selected='true'] {
+  transform: scale(1.035);
+  z-index: 1;
+}
+.pkg-card[data-selected='true']::after {
+  opacity: 1;
+}
+.pkg-title {
+  color: var(--pkg);
+  background: linear-gradient(100deg, var(--pkg) 0%, color-mix(in srgb, var(--pkg) 45%, #fff) 45%, var(--pkg) 75%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* art focal point per orientation (HERO.imagePosition, PANELS[].imagePosition) */
+.focal {
+  object-position: var(--pos-portrait, 50% 50%);
+}
+@media (orientation: landscape) {
+  .focal {
+    object-position: var(--pos-landscape, 50% 50%);
+  }
+}
+
+/* poster frame for the gallery */
+.poster {
+  transform: rotate(var(--tilt, -1.2deg));
+  transition: transform 500ms var(--ease-out);
+}
+@media (hover: hover) {
+  .poster:hover {
+    transform: rotate(0deg) scale(1.01);
+  }
+}
+
+/* loading-screen logo spin */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin {
+  animation: spin 1.4s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -177,15 +317,17 @@ html.has-cursor select {
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .pkg-card[data-selected='true'] {
+    transform: none;
   }
 }
 
-
-/* package titles: subtle metallic sheen in the package's own colour (--pkg) */
-.pkg-title {
-  color: var(--pkg);
-  background: linear-gradient(100deg, var(--pkg) 0%, color-mix(in srgb, var(--pkg) 55%, #fff) 45%, var(--pkg) 70%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }

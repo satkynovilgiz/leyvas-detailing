@@ -57,16 +57,18 @@ export const ENGINE = {
   jitterCents: 8,
   /** starter cranking time before the engine catches, seconds */
   crankTime: 0.8,
-  /** engine level by chapter t (0 hero … 6 booking) */
+  /** engine level by chapter t (0 hero, 1 wash, 2 wheels, 3 shine, 4 polish, 5 interior,
+   *  6 packages, 7 work, 8 booking) */
   levelByChapter: [
     [0, 1],
-    [0.6, 0.55],
-    [1.2, 0.32],
-    [2.6, 0.42],
-    [3.4, 0.5],
-    [4.2, 0.3],
-    [4.8, 0.95],
-    [6, 0.75],
+    [0.6, 0.5],
+    [1.2, 0.28],
+    [4.4, 0.32],
+    [5, 0.5],
+    [5.4, 0.4],
+    [6, 0.9],
+    [7, 0.45],
+    [8, 0.75],
   ] as [number, number][],
 }
 
@@ -89,7 +91,7 @@ export const SOUNDS = {
   // ── engine (procedural, real time) ────────────────────────────────────────
   engineIdle: { file: 'engine_idle', volume: 0.85, bus: 'engine', reverb: 0.18, loop: true },
   engineStart: { file: 'engine_start', volume: 0.85, bus: 'engine', reverb: 0.22, duck: true },
-  engineRev: { file: 'engine_rev', volume: 0.85, bus: 'engine', reverb: 0.22, duck: true, cue: 4.75 },
+  engineRev: { file: 'engine_rev', volume: 0.85, bus: 'engine', reverb: 0.22, duck: true, cue: 5.85 },
   driveIn: { file: 'drive_in', volume: 0.8, bus: 'engine', reverb: 0.3, duck: true },
   // ── scene ─────────────────────────────────────────────────────────────────
   headlightsOn: { file: 'headlights_on', volume: 0.5, bus: 'sfx', reverb: 0.2 },
@@ -97,10 +99,10 @@ export const SOUNDS = {
   foamDrips: { file: 'foam_drips', volume: 0.6, bus: 'sfx', reverb: 0.3, loop: true },
   polisher: { file: 'polisher', volume: 0.5, bus: 'sfx', reverb: 0.15, loop: true },
   shineSparkle: { file: 'shine_sparkle', volume: 0.65, bus: 'sfx', reverb: 0.55, duck: true },
-  wheelGlint: { file: 'wheel_glint', volume: 0.55, bus: 'sfx', reverb: 0.5, cue: 3.0, duck: true },
+  wheelGlint: { file: 'wheel_glint', volume: 0.55, bus: 'sfx', reverb: 0.5, cue: 1.9, duck: true },
   whoosh: { file: 'whoosh', volume: 0.42, bus: 'sfx', reverb: 0.25 },
-  doorClose: { file: 'door_close', volume: 0.85, bus: 'sfx', reverb: 0.35, cue: 3.55, duck: true },
-  bassHit: { file: 'bass_hit', volume: 0.9, bus: 'sfx', reverb: 0.65, duck: true, cue: 5.75 },
+  doorClose: { file: 'door_close', volume: 0.85, bus: 'sfx', reverb: 0.35, cue: 4.9, duck: true },
+  bassHit: { file: 'bass_hit', volume: 0.9, bus: 'sfx', reverb: 0.65, duck: true, cue: 7.75 },
   lockChirp: { file: 'lock_chirp', volume: 0.55, bus: 'sfx', reverb: 0.3, duck: true },
   // ── ui + bed ──────────────────────────────────────────────────────────────
   uiClick: { file: 'ui_click', volume: 0.7, bus: 'ui', reverb: 0.05 },
@@ -116,16 +118,29 @@ export const SOUND_DEFS = SOUNDS as Record<SoundName, Def>
  */
 export const MOBILE_CHAPTER_SOUNDS: (SoundName | null)[] = [
   null, // 0 hero
-  'pressureWash', // 1 wash
-  'shineSparkle', // 2 shine
-  'wheelGlint', // 3 wheels
-  'doorClose', // 4 interior
-  'engineRev', // 5 finale / packages
-  'bassHit', // 6 booking
+  'pressureWash', // 1 the wash
+  'wheelGlint', // 2 the wheels
+  'shineSparkle', // 3 the shine
+  'polisher', // 4 the polish
+  'doorClose', // 5 the interior
+  'engineRev', // 6 packages
+  null, // 7 the work
+  'bassHit', // 8 booking
 ]
 
-/** Camera-move whooshes: chapter times crossed while scrolling (either way). */
-export const WHOOSH_AT = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5]
+/** Panel-wipe whooshes: chapter times crossed while scrolling (either way). */
+export const WHOOSH_AT = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5]
+
+/** Wash / polish voices swell around these chapter times (center, half-width). */
+export const VOICE_AT = { wash: [1, 0.55], polish: [4, 0.6], cabin: [5, 0.55] } as const
+
+/** Drive-in voice length (seconds), used by the synth and the offline render. */
+export const INTRO = {
+  headlightsDelay: 0.15,
+  driveDelay: 0.55,
+  driveDuration: 3.2,
+  startX: -16,
+}
 
 /** The sparkle bell rings when the light-bar sweep (0..1) passes this point. */
 export const SPARKLE_BELL_AT = 0.97
