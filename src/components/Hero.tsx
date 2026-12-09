@@ -99,15 +99,21 @@ export function Hero() {
       className="relative outline-none"
       style={{ height: reduced ? '100svh' : `${flight + hold + 200}svh` }}
     >
-      <div className="sticky top-0 h-[100svh] overflow-hidden bg-night">
-        {/* the image behind the letters */}
+      <div
+        className="art-stage art-stage--hero sticky top-0 h-[100svh] overflow-hidden bg-night"
+        style={{ '--ar-p': IMAGES.hero.width / IMAGES.hero.height, '--ar-l': heroArLandscape } as React.CSSProperties}
+      >
+        {/* the image behind the letters: the whole art in a box below the nav
+            (never cropped), over a pre-blurred copy that fills the screen.
+            Ends at scale 1 = exactly the full, uncropped picture. */}
         <div ref={imgLayer} className="absolute inset-0 will-change-transform" data-fade>
-          <HeroPicture />
-          {/* grade for the copy: bottom band on portrait (stays below the headlight),
-              left side on landscape */}
-          <div ref={grade} className="absolute inset-0">
-            <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_68%,rgb(18_10_26/0.92)_92%)] landscape:hidden" />
-            <div className="absolute inset-0 hidden bg-[linear-gradient(90deg,rgb(18_10_26/0.9)_0%,rgb(18_10_26/0.55)_38%,transparent_60%)] landscape:block" />
+          <div className="art-glow" aria-hidden="true" />
+          {/* the glow brightens a touch once the copy arrives */}
+          <div ref={grade} className="art-glow opacity-0" aria-hidden="true" />
+          <div className="art-box">
+            <div className="art-fade">
+              <HeroPicture />
+            </div>
           </div>
         </div>
 
@@ -172,16 +178,13 @@ export function Hero() {
         {/* tagline + headline (revealed at the end of the fly-through) */}
         <div
           ref={copy}
-          className={`absolute inset-x-0 bottom-0 flex flex-col items-center px-5 pb-[max(2rem,5svh)] text-center landscape:inset-y-0 landscape:right-auto ${
-            // no wide art: the vertical art is contained on the right; its left edge sits
-            // at 0.88 × (100vw − 0.8 × 100svh), so the copy stops 2.5rem before it
-            IMAGES.heroWide ? 'landscape:w-[min(46rem,52%)]' : 'landscape:w-[min(46rem,max(36%,calc(88vw_-_70.4svh_-_2.5rem)))]'
-          } landscape:items-start landscape:justify-center landscape:pb-0 landscape:pl-[max(1.25rem,6vw)] landscape:text-left`}
+          // portrait: below the art box; landscape: the column left of it (.art-copy)
+          className="art-copy absolute inset-x-0 bottom-0 flex flex-col items-center px-8 pb-[max(2rem,5svh)] text-center landscape:top-0 landscape:items-start landscape:justify-center landscape:pb-0 landscape:text-left"
         >
           <p className="kicker text-fg" data-fade>
             {HERO.tagline}
           </p>
-          <h1 id="hero-title" className="display mt-2 text-[clamp(2.75rem,13vw,4.5rem)] whitespace-nowrap landscape:mt-4 landscape:text-[clamp(4rem,9vw,10rem)] landscape:whitespace-normal" data-fade>
+          <h1 id="hero-title" className="display mt-2 text-[clamp(2.75rem,13vw,4.5rem)] whitespace-nowrap landscape:mt-4 landscape:text-[clamp(3.25rem,7vw,9rem)] landscape:whitespace-normal" data-fade>
             <span className="sr-only">{BUSINESS.name}: mobile auto detailing in the Bay Area. </span>
             <span className="grad-text">{HERO.headline}</span>
           </h1>
@@ -232,28 +235,22 @@ export function Hero() {
   )
 }
 
-/** Vertical art on portrait screens, the wide art (when there is one) on landscape. */
+/** aspect ratio of the art shown on landscape screens */
+const heroArLandscape = IMAGES.heroWide
+  ? (IMAGES.heroWide as { width: number; height: number }).width / (IMAGES.heroWide as { width: number; height: number }).height
+  : IMAGES.hero.width / IMAGES.hero.height
+
+/** Vertical art on portrait screens, the wide art (when there is one) on landscape. Never cropped. */
 function HeroPicture() {
   const wide = IMAGES.heroWide as { avif: string; webp: string } | null
-  const pos = HERO.imagePosition
+  // the box is ≤ 50vw wide on landscape, ≤ 100vw − 2rem on portrait
+  const sizes = '(orientation: landscape) 56vw, 100vw'
   return (
-    <>
-      {/* landscape without wide art: the full vertical art sits on the right
-          (face + headlight both visible) over a blurred copy of itself */}
-      {!wide && (
-        <img
-          src={IMAGES.hero.small}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 hidden h-full w-full scale-110 object-cover opacity-70 blur-3xl saturate-150 landscape:block"
-          decoding="async"
-        />
-      )}
-      <picture>
-      {wide && <source media="(orientation: landscape)" type="image/avif" srcSet={wide.avif} sizes="100vw" />}
-      {wide && <source media="(orientation: landscape)" type="image/webp" srcSet={wide.webp} sizes="100vw" />}
-      <source type="image/avif" srcSet={IMAGES.hero.avif} sizes="100vw" />
-      <source type="image/webp" srcSet={IMAGES.hero.webp} sizes="100vw" />
+    <picture>
+      {wide && <source media="(orientation: landscape)" type="image/avif" srcSet={wide.avif} sizes={sizes} />}
+      {wide && <source media="(orientation: landscape)" type="image/webp" srcSet={wide.webp} sizes={sizes} />}
+      <source type="image/avif" srcSet={IMAGES.hero.avif} sizes={sizes} />
+      <source type="image/webp" srcSet={IMAGES.hero.webp} sizes={sizes} />
       <img
         src={IMAGES.hero.src}
         alt={HERO.imageAlt}
@@ -262,23 +259,8 @@ function HeroPicture() {
         fetchPriority="high"
         decoding="async"
         draggable={false}
-        className={`focal relative h-full w-full object-cover ${wide ? '' : 'landscape:object-contain'}`}
-        style={
-          {
-            '--pos-portrait': pos.portrait,
-            '--pos-landscape': wide ? pos.wide : pos.landscapeFallback,
-          } as React.CSSProperties
-        }
       />
-      </picture>
-      {/* fallback layout: shade the contained art's left edge into the blurred fill */}
-      {!wide && (
-        <div
-          className="pointer-events-none absolute inset-y-0 right-[calc((100vw_-_80svh)_*_0.12)] hidden w-[80svh] bg-[linear-gradient(90deg,rgb(18_10_26/0.85)_0%,transparent_22%)] landscape:block"
-          aria-hidden="true"
-        />
-      )}
-    </>
+    </picture>
   )
 }
 

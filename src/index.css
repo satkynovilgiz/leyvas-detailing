@@ -291,6 +291,109 @@ body::after {
   }
 }
 
+/*
+  Art stage (hero + poster panels). The whole art is always shown (contain-sized
+  box with the image's own aspect ratio, --ar = width / height) and blended into
+  the night with masks: no frame, border or shadow. A soft pink/orange glow
+  behind it lights up the page (plain gradient, no blur filter).
+    portrait  · art across the top under the nav, bottom edge fades out, copy below
+    landscape · art on the right, left edge fades into the copy column on the left
+*/
+.art-stage {
+  --nav-h: 4rem;
+  --gut: 2rem;
+  --ar: 1;
+}
+@media (min-width: 640px) {
+  .art-stage {
+    --nav-h: 4.5rem;
+  }
+}
+.art-stage--hero {
+  --ar: var(--ar-p);
+}
+.art-box {
+  /* portrait: full width (as tall as the copy allows), right under the nav */
+  --art-h: min(calc(100svh - var(--nav-h) - 19rem), calc(100vw / var(--ar)));
+  --art-w: calc(var(--art-h) * var(--ar));
+  position: absolute;
+  top: var(--nav-h);
+  left: calc(50% - var(--art-w) / 2);
+  width: var(--art-w);
+  height: var(--art-h);
+  overflow: hidden;
+  /*
+    All four edges fade. Two nested single-layer masks (left/right here, top/bottom
+    on .art-fade inside) multiply in every browser, with no reliance on
+    mask-composite support. Phones: the bottom edge (into the copy) fades most.
+  */
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+}
+.art-fade {
+  width: 100%;
+  height: 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 50%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 8%, #000 50%, transparent 100%);
+}
+.art-box img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* the scene lighting up the page */
+.art-glow {
+  position: absolute;
+  top: calc(var(--nav-h) - 10svh);
+  left: -20vw;
+  right: -20vw;
+  height: calc(var(--art-h) + 25svh);
+  --art-h: min(calc(100svh - var(--nav-h) - 19rem), calc(100vw / var(--ar)));
+  background: radial-gradient(closest-side, rgb(255 42 109 / 0.34), rgb(250 116 31 / 0.14) 55%, transparent);
+  pointer-events: none;
+}
+@media (orientation: landscape) {
+  .art-stage {
+    --gut: clamp(4rem, 5vw, 6rem);
+    /* height below the nav minus 2rem, at most 56% of the width */
+    --art-h: min(calc(100svh - var(--nav-h) - 2rem), calc(56vw / var(--ar)));
+    --art-w: calc(var(--art-h) * var(--ar));
+  }
+  .art-stage--hero {
+    --ar: var(--ar-l);
+  }
+  .art-box {
+    --art-h: inherit;
+    --art-w: inherit;
+    top: calc(var(--nav-h) + (100svh - var(--nav-h) - var(--art-h)) / 2);
+    left: auto;
+    right: calc(var(--gut) / 2);
+    /* wide screens: the left edge (into the copy) fades most */
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 30%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 30%, #000 88%, transparent 100%);
+  }
+  .art-fade {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 85%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 85%, transparent 100%);
+  }
+  .art-glow {
+    --art-h: inherit;
+    top: 0;
+    bottom: 0;
+    height: auto;
+    left: auto;
+    right: -10vw;
+    width: calc(var(--art-w) * 1.5 + 10vw);
+  }
+  /* copy column: left of the art; it may reach into the art's faded left edge */
+  .art-copy {
+    padding-top: var(--nav-h);
+    padding-left: var(--gut);
+    padding-right: calc(var(--art-w) * 0.78 + var(--gut) / 2 + 1.5rem);
+  }
+}
+
 /* poster frame for the gallery */
 .poster {
   transform: rotate(var(--tilt, -1.2deg));
